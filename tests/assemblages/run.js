@@ -292,6 +292,66 @@
     });
   }
 
+  // =======================================================================
+  const MD = window.LignumAsm.model;
+  section('10. Solutions du registre — calcul avec les valeurs par défaut', 'Chaque solution doit se calculer, produire des vérifications sans valeur non numérique et une géométrie 2D / 3D.');
+  MD.SOLUTIONS.forEach((s) => {
+    let ok = true, why = '';
+    try {
+      const P = MD.defaults(s), cb = MD.defaultCombos(s);
+      const r = s.run(P, cb, { sc: 1 }), g = s.build(P);
+      const bad = (r.verifs || []).filter((v) => v.taux != null && !Number.isFinite(v.taux));
+      if (!r.verifs || !r.verifs.length) { ok = false; why = 'aucune vérification'; }
+      else if (bad.length) { ok = false; why = 'taux non numérique : ' + bad.map((v) => v.titre).join(' ; '); }
+      else if (!g.scene3d || !g.plan) { ok = false; why = 'géométrie absente'; }
+      const m = r.verifs.reduce((a, v) => Math.max(a, v.taux || 0), 0);
+      why = why || (r.verifs.length + ' vérifications, taux max ' + Math.round(m * 100) + ' %');
+    } catch (e) { ok = false; why = e.message; }
+    check(`${s.id} ${s.titre} — ${why}`, ok ? 1 : 0, 1, 1e-9);
+  });
+
+  section('11. Cas de référence rejoués par les solutions', 'Mêmes données que les fixtures, calculées par le registre (géométrie, combinaisons, k_mod depuis la durée).');
+  {
+    const run = (id, P, combos, sc) => { const s = MD.solutionById(id); return s.run(Object.assign(MD.defaults(s), P), combos, { sc: sc || 1 }); };
+    const find = (r, re) => r.verifs.find((v) => re.test(v.id) || re.test(v.titre));
+    // Ex. 19 → G1
+    const g1 = run('G1', { grade: 'GL28h', b: 190, h: 405, l: 405, debord: 30, d: 11, d1: 7.5, fy: 900, lv: 450, n: 4, lef2: 870 }, [{ nom: 'ELU', duree: 'MT', R: 262.76 }]);
+    check('G1 ↔ ex. 19 : taux sans renfort', find(g1, /compressionTransversale/).taux, 1.14);
+    check('G1 ↔ ex. 19 : taux appui renforcé', find(g1, /appuiRenforce/).taux, 0.99);
+    // Ex. 20 → G2
+    const g2 = run('G2', { grade: 'GL28h', type: 'LC', b: 90, h: 405, hef: 205, x: 110, i: 0, renfort: 'vis', d: 9, d1: 5.9, fu: 1000, lad: 180, n: 2 }, [{ nom: 'ELU', duree: 'MT', V: 18.36 }]);
+    // le Manuel prend k_cr = 0,67 ; l'AN 6.1.7 donne k_cr = 1 pour le lamellé-collé en classe 1 → taux × 0,67
+    check('G2 ↔ ex. 20 : taux entaille avec k_cr AN = 1 (Manuel 2,41 avec k_cr = 0,67)', find(g2, /bois\.entaille$/).taux, 2.41 * 0.67);
+    check('G2 ↔ ex. 20 : taux renfort par vis', find(g2, /renfort\.entaille/).taux, 0.45);
+    // Ex. 15 → G3
+    const g3 = run('G3', { grade: 'GL28h', b: 90, h: 495, hd: 145, hro: 175, hru: 175, renfort: 'tiges', d: 10, d1: 58, fu: 400, n: 1 }, [{ nom: 'ELU', duree: 'MT', V: 25.98, M: 15.89 }]);
+    const h = find(g3, /bois\.reservation/);
+    check('G3 ↔ ex. 15 : F_t,90,d = 6,27 kN', h.sollicitation.v, 6270); check('G3 ↔ ex. 15 : F_t,90,Rd = 4,38 kN', h.resultat.v, 4380); check('G3 ↔ ex. 15 : taux 1,43', h.taux, 1.43);
+    check('G3 ↔ ex. 15 : renfort par tige collée, taux 0,56', find(g3, /renfort\.reservation/).taux, 0.56);
+    // Ex. 16 → G4
+    const g4 = run('G4', { grade: 'GL28h', b: 215, hap: 1600, kp: 0.05, Vap: 0.01 / Math.pow(0.357, 5), kdis: '1.7', renfort: 'tiges', d: 12, As: 84, fu: 600, lad: 400, k1: 0.52, a1: 400, n: 1 }, [{ nom: 'ELU', duree: 'CT', M: 936.07 }]);
+    check('G4 ↔ ex. 16 : σ_t,90,d = 0,51 MPa', find(g4, /bois\.apex/).sollicitation.v, 0.51); check('G4 ↔ ex. 16 : taux 2,33', find(g4, /bois\.apex/).taux, 2.33);
+    check('G4 ↔ ex. 16 : effort par tige 21,94 kN', find(g4, /renfort\.apex/).sollicitation.v, 21939); check('G4 ↔ ex. 16 : taux renfort 0,91', find(g4, /renfort\.apex/).taux, 0.91);
+    // Ex. 22 → F1
+    const f1 = run('F1', { grade: 'GL28h', d: 9, d1: 5.9, fu: 1000, lef: 270, alpha: 68.6, gamma: 45, n: 2, nRangs: 2, a1: 65, a2: 60 }, [{ nom: 'ELU', duree: 'CT', V: 23.7 }]);
+    check('F1 ↔ ex. 22 : taux vis à 68,6°', find(f1, /vis\.groupe/).taux, 0.46);
+    // Ex. 21 → E3 (diagonale, plats épais comme le Manuel) : Lignum avec le facteur 4 de (8.10)
+    const e3 = run('E3', { grade: 'GL28h', b: 355, h: 300, d: 12, fu: 490, organe: 'broche', n1: 5, n2: 3, p1: 100, p2: 60, alpha: 45, tp: 8, nPlats: 4, t1: 45, plaque: 'epaisse' }, [{ nom: 'ELU', duree: 'CT', F: 566.4 }]);
+    check('E3 ↔ ex. 21 (diagonale) : taux des broches, valeur Lignum (Manuel 0,74 avec l\'erreur Q4)', find(e3, /assemblage\.organes/).taux, 0.7127, 0.002);
+    // CODIFAB traditionnels → E1, C5, C6
+    const e1 = run('E1', { grade: 'C24', type: 'massif', alpha: 35, barb: 100, harb: 200, bent: 160, hent: 160, htal: 40, ltal: 200, kc90: 1.5 }, [{ nom: 'ELU', duree: 'P', F: 15 }], 2);
+    checkPct('E1 ↔ CODIFAB embrèvement : taux talon 82 %', e1.verifs[0].taux, 0.82); checkPct('E1 : taux about 41 %', e1.verifs[1].taux, 0.41);
+    const c5 = run('C5', { grade: 'C24', bsol: 75, hsol: 225, hten: 150, lten: 50, bpor: 75, hpor: 225, hsous: 75, kc90: 1.5 }, [{ nom: 'ELU', duree: 'MT', V: 4.5 }]);
+    checkPct('C5 ↔ CODIFAB tenon-mortaise : taux tenon 70 %', c5.verifs[0].taux, 0.70);
+    const c6 = run('C6', { grade: 'C24', bsol: 80, hsol: 160, hten: 110, lten: 30, btenHaut: 80, btenBas: 70, bpor: 100, hpor: 180, hsous: 70, kc90: 1.5 }, [{ nom: 'ELU', duree: 'MT', V: 3 }]);
+    checkPct("C6 ↔ CODIFAB queue d'aronde : taux tenon 73 %", c6.verifs[0].taux, 0.73);
+    // Répartition des efforts : moment pur sur 4 organes en carré → F = M·r/Σr²
+    const d = MD.distribute([{ x: -50, y: -50 }, { x: 50, y: -50 }, { x: 50, y: 50 }, { x: -50, y: 50 }], { N: 0, V: 0, M: 1e6 });
+    check('Répartition élastique : M = 1 kN·m sur 4 organes à r = 70,7 mm → F = M/(4r)', d.list[0].f, 1e6 / (4 * Math.hypot(50, 50)), 1e-9);
+    const d2 = MD.distribute([{ x: 0, y: 0 }, { x: 100, y: 0 }], { N: 0, V: 1000, M: 0, x0: -100, y0: 0 });
+    check('Transport du moment : V = 1 kN à 150 mm du centre de 2 organes → 500 + 150 000·50/5 000 = 2 000 N', d2.list[0].f, 2000, 1e-9);
+  }
+
   flush();
   out.innerHTML = html;
   document.getElementById('summary').innerHTML = `<b class="${nKo ? 'ko' : 'ok'}">${nKo ? nKo + ' écart(s)' : 'Tous les tests passent'}</b> — ${nOk + nKo} contrôles${nInfo ? ', ' + nInfo + ' informations' : ''}`;

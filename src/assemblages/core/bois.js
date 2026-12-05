@@ -137,5 +137,51 @@
     });
   }
 
-  Object.assign(core, { kc90, compressionPerp, fcAlpha, compressionOblique, kcrAN, notch, notchTension, reinforcedSupport, gluedRod });
+  /**
+   * Réservation dans une poutre — traction transversale au bord (CEN/TC250/SC5 N300 §6.6 ; Manuel du bois lamellé
+   * vol. 2 tab. XII-2, exemple 15 du vol. 3) :
+   * F_t,V = V·h_d/(4h)·(3 − h_d²/h²) ; F_t,M = 0,008·M/h_r ; F_t,90,Rd = 0,5·l_t,90·k_t,90·b·f_t,90,d,
+   * l_t,90 = 0,5·(h_d + h), k_t,90 = min(1 ; (450/h)^0,5).
+   * p = { V, M, b, h, hd, hr, ft90k, kmod, gammaM }  (N, N·mm, mm)
+   */
+  function holeTension(p) {
+    const FtV = Math.abs(p.V) * p.hd / (4 * p.h) * (3 - p.hd * p.hd / (p.h * p.h));
+    const FtM = 0.008 * Math.abs(p.M) / p.hr;
+    const Ft = FtV + FtM;
+    const lt90 = 0.5 * (p.hd + p.h), kt90 = Math.min(1, Math.sqrt(450 / p.h));
+    const ft90d = p.ft90k * p.kmod / p.gammaM;
+    const R = 0.5 * lt90 * kt90 * p.b * ft90d;
+    return V({
+      id: 'bois.reservation', titre: 'Réservation — traction perpendiculaire au fil en bord de trou', clause: 'CEN/TC250/SC5 N300 §6.6 ; Manuel du bois lamellé vol. 2 tab. XII-2',
+      formule: 'F_t,90,d = V·h_d/(4h)·(3 − h_d²/h²) + 0,008·M/h_r ≤ 0,5·l_t,90·k_t,90·b·f_t,90,d',
+      valeurs: { FtV: val(FtV, 'N'), FtM: val(FtM, 'N'), lt90: val(lt90, 'mm'), kt90: val(kt90, ''), ft90d: val(ft90d, 'MPa'), hr: val(p.hr, 'mm', 'min(h_ro ; h_ru)') },
+      resultat: val(R, 'N'), sollicitation: val(Ft, 'N'), niveau: 'synthese'
+    });
+  }
+
+  /**
+   * Zone d'apex des poutres à double décroissance, courbes et à inertie variable — (6.50), (6.54)–(6.59) :
+   * σ_t,90,d = k_p·6·M_ap,d/(b·h_ap²) ≤ k_dis·k_vol·f_t,90,d ; k_vol = (V₀/V)^0,2, V₀ = 0,01 m³ ;
+   * k_dis = 1,4 (double décroissance, courbe) ou 1,7 (inertie variable) ; k_p donné ou calculé (6.56)–(6.59).
+   * p = { M, b, hap, kp?, alphaAp?, rin?, V (m³), kdis, ft90k, kmod, gammaM }
+   */
+  function apexTension(p) {
+    let kp = p.kp;
+    if (kp == null) {
+      const t = Math.tan(rad(p.alphaAp || 0)), r = p.rin + 0.5 * p.hap;
+      const k5 = 0.2 * t, k6 = 0.25 - 1.5 * t + 2.6 * t * t, k7 = 2.1 * t - 4 * t * t;
+      kp = k5 + k6 * (p.hap / r) + k7 * (p.hap / r) ** 2;
+    }
+    const sig = kp * 6 * Math.abs(p.M) / (p.b * p.hap * p.hap);
+    const kvol = Math.min(1, Math.pow(0.01 / p.V, 0.2));
+    const ft90d = p.ft90k * p.kmod / p.gammaM;
+    return V({
+      id: 'bois.apex', titre: "Traction perpendiculaire au fil dans la zone d'apex", clause: 'EN 1995-1-1 §6.4.3 (6.50), (6.51), (6.54)–(6.59)',
+      formule: 'σ_t,90,d = k_p·6·M_ap,d/(b·h_ap²) ≤ k_dis·k_vol·f_t,90,d',
+      valeurs: { kp: val(kp, ''), sigma: val(sig, 'MPa'), kvol: val(kvol, '', 'k_vol = (V₀/V)^0,2'), kdis: val(p.kdis, ''), ft90d: val(ft90d, 'MPa') },
+      resultat: val(p.kdis * kvol * ft90d, 'MPa'), sollicitation: val(sig, 'MPa'), niveau: 'synthese'
+    });
+  }
+
+  Object.assign(core, { kc90, compressionPerp, fcAlpha, compressionOblique, kcrAN, notch, notchTension, reinforcedSupport, gluedRod, holeTension, apexTension });
 })();

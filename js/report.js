@@ -168,7 +168,9 @@
     return p1 + p2 + p3;
   }
 
+  let custom = null;     // note d'un autre module (assemblages…) : { name, build(opts) → html des pages }
   function build() {
+    if (custom) return custom.build(opts);
     return items.map((it, i) => pageFor(it.state, it.project, i, items.length)).join('');
   }
 
@@ -177,15 +179,18 @@
   }
   function $(s, r = document) { return r.querySelector(s); }
 
-  function open(list) {
-    items = list;
-    const name = list.length === 1 ? (list[0].state.name || 'element') : (list[0].project || 'projet');
+  /** Note d'un autre module : c = { name, build(opts) } ; bascule Synthèse / Détaillé (opts.detail). */
+  function openCustom(c) { open(null, c); }
+
+  function open(list, c) {
+    items = list || []; custom = c || null;
+    const name = custom ? custom.name : list.length === 1 ? (list[0].state.name || 'element') : (list[0].project || 'projet');
     const ov = document.createElement('div');
     ov.className = 'rp-overlay';
-    ov.innerHTML = `<div class="rp-bar"><b>Fiche NDC — ${esc(name)}</b>
+    ov.innerHTML = `<div class="rp-bar"><b>${custom ? 'Note de calcul' : 'Fiche NDC'} — ${esc(name)}</b>
       <label><input type="text" id="rpRef" placeholder="Réf. affaire / NDC" value="${esc(opts.ref)}" style="width:150px;padding:4px 6px;font-size:12px;border:0"></label>
       <label><input type="checkbox" id="rpLogo"${opts.logo ? ' checked' : ''}> logo tracés</label>
-      <label><input type="checkbox" id="rpAnnex"${opts.annex ? ' checked' : ''}> annexe combinaisons</label>
+      ${custom ? `<label><input type="checkbox" id="rpDetail"${opts.detail ? ' checked' : ''}> détaillé</label>` : `<label><input type="checkbox" id="rpAnnex"${opts.annex ? ' checked' : ''}> annexe combinaisons</label>`}
       <button class="btn primary" data-x="pdf">PDF</button>
       <button class="btn" data-x="doc">Word</button>
       <button class="btn" data-x="jpg">JPEG</button>
@@ -197,6 +202,7 @@
     ov.addEventListener('change', (e) => {
       if (e.target.id === 'rpLogo') opts.logo = e.target.checked;
       if (e.target.id === 'rpAnnex') opts.annex = e.target.checked;
+      if (e.target.id === 'rpDetail') opts.detail = e.target.checked;
       if (e.target.id === 'rpRef') opts.ref = e.target.value;
       render(ov);
     });
@@ -296,5 +302,5 @@
     }
   }
 
-  window.LignumReport = { open };
+  window.LignumReport = { open, openCustom, head, opts };
 })();
