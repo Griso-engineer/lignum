@@ -1,0 +1,13 @@
+{
+  "source": "Manuel du bois lamellé vol. 3, exemple 21 — nœud de poutre treillis, broches et plats multiples",
+  "pages": "142–146 (PDF p. 144–148)",
+  "tolerance": 0.01,
+  "donnees": { "bois": "GL28h", "kmod": 0.9, "gammaM": 1.3, "d": 12, "fu": 490, "tp": 8, "nPlats": 4, "t1": 45, "t2": 88, "plaque": "epaisse",
+    "a1": 100, "nFiles": 3, "barres": { "diagonale": { "n": 5, "F": 566400 }, "montant": { "n": 4, "F": 415000 }, "membrure": { "n": 3, "F": 386400 } },
+    "bloc": { "Lnet_t": 101, "Lnet_v": 977, "LvUtilise": 965, "t": 315, "ft0d": 16.13, "fvd": 2.52 } },
+  "attendus": { "fh": 30.68, "My": 94013, "Rext": 7587, "Rint": 27057, "Rk": 96340, "Rd": 66700,
+    "nefDiag": 3.81, "nefMont": 3.12, "nefMemb": 2.41, "tauxDiag": 0.74, "tauxMont": 0.66, "tauxMemb": 0.80, "Fbs": 769668, "tauxBloc": 0.73 },
+  "ecarts": [ "Les plats de 8 mm sont traités en plaques épaisses alors que t = 8 < d = 12 mm : §8.2.3 (1) demanderait une interpolation (voir QUESTIONS.md).",
+              "L_net,v = 977 mm est annoncé puis 965 mm est utilisé dans A_net,v.",
+              "Les résistances du bloc sont des valeurs de calcul (f_t,0,d = 16,13 MPa, f_v,d = 2,52 MPa)." ]
+}

@@ -1,0 +1,13 @@
+{
+  "source": "Manuel du bois lamellé vol. 3, exemple 18 — assemblage de pied de poteau (a. pointes sur plat, b. vis à 45°)",
+  "pages": "127–131 (PDF p. 129–133)",
+  "tolerance": 0.01,
+  "donnees": { "bois": "GL28h", "kmod": 1.1, "gammaM": 1.3, "gammaM2": 1.25,
+    "Fd": 166890,
+    "pointes": { "d": 4, "fu": 800, "tpen": 52, "tp": 6, "RkTableau": 1720, "nCol": 19, "nLig": 13, "a1": 40, "platB": 200, "d0": 5, "fuPlat": 430 },
+    "vis": { "d": 11, "d1": 7.5, "l": 300, "tp": 6, "fu": 1000, "alpha": 45, "nCol": 3, "nLig": 5 } },
+  "attendus": { "kef": 0.85, "nefPointes": 8.84, "FvRdPointes": 243540, "tauxPointes": 0.69, "NuPlat": 195048, "tauxPlat": 0.86,
+    "lefVis": 291.5, "faxk": 11.26, "FaxRk": 32826, "FtRk": 39761, "Rtd45": 19640, "nefVis": 4.25, "tauxVis": 0.67 },
+  "ecarts": [ "R_k = 1,72 kN par pointe est lu dans le tableau XVI-19 du Manuel (non reproduit) : Johansen (8.10) donne une autre valeur, voir QUESTIONS.md.",
+              "Le texte écrit N_plat,Rd = 163 296 N puis utilise 195,05 kN ; 0,9 × 430 × 630 / 1,25 = 195 048 N." ]
+}

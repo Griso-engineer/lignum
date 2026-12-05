@@ -1,0 +1,299 @@
+/* Lignum · Assemblages — tests unitaires, cas de référence et contrôles de cohérence */
+(async function () {
+  'use strict';
+  const C = window.LignumAsm.core, M = window.LIGNUM_DATA.MATERIALS;
+  const out = document.getElementById('out');
+  let html = '', nOk = 0, nKo = 0, nInfo = 0, rows = [];
+  const fmt = (x) => (Number.isFinite(x) ? (Math.abs(x) >= 1000 ? x.toFixed(0) : x.toPrecision(5)) : String(x));
+  function section(title, src) { flush(); html += `<h2>${title}</h2>${src ? `<p class="src">${src}</p>` : ''}`; }
+  function flush() { if (rows.length) { html += `<table><thead><tr><th>Contrôle</th><th class="n">Lignum</th><th class="n">Référence</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`; rows = []; } }
+  /** relatif (tol) ou absolu si abs = true */
+  function check(name, got, exp, tol = 0.01, abs = false) {
+    const ok = abs ? Math.abs(got - exp) <= tol : Math.abs(got - exp) <= tol * Math.max(1e-9, Math.abs(exp));
+    ok ? nOk++ : nKo++;
+    rows.push(`<tr><td>${name}</td><td class="n">${fmt(got)}</td><td class="n">${fmt(exp)}</td><td class="${ok ? 'ok' : 'ko'}">${ok ? 'OK' : 'ÉCART ' + ((got / exp - 1) * 100).toFixed(1) + ' %'}</td></tr>`);
+  }
+  /** taux affiché en % entier dans la source : tolérance absolue 0,006 */
+  const checkPct = (name, got, exp) => check(name, got, exp, 0.006, true);
+  function info(name, got, exp, note) {
+    nInfo++;
+    rows.push(`<tr><td>${name}${note ? ` <span class="src">— ${note}</span>` : ''}</td><td class="n">${fmt(got)}</td><td class="n">${fmt(exp)}</td><td class="info">info ${exp ? ((got / exp - 1) * 100).toFixed(1) + ' %' : ''}</td></tr>`);
+  }
+  const fx = async (n) => (await fetch('fixtures/' + n + '.json', { cache: 'no-store' })).json();
+
+  // =======================================================================
+  section('1. Tests unitaires (valeurs calculées à la main)');
+  check('f_h,k pointe d = 4, ρ_k = 350, sans pré-perçage = 0,082·350·4^−0,3', C.fhNail(4, 350, false).resultat.v, 0.082 * 350 * Math.pow(4, -0.3), 1e-9);
+  check('f_h,k pointe pré-percée d = 4, ρ_k = 350', C.fhNail(4, 350, true).resultat.v, 0.082 * 0.96 * 350, 1e-9);
+  check('M_y,Rk pointe ronde d = 4, f_u = 600', C.MyNail(4, 600).resultat.v, 0.3 * 600 * Math.pow(4, 2.6), 1e-9);
+  check('k90 résineux d = 16 = 1,35 + 0,015·16', C.k90(16, 'resineux'), 1.59, 1e-9);
+  check('k90 feuillu d = 16', C.k90(16, 'feuillu'), 1.14, 1e-9);
+  check('f_h,90,k boulon d = 16, ρ_k = 350', C.fhBolt(16, 350, 90, 'resineux').resultat.v, 0.082 * 0.84 * 350 / 1.59, 1e-9);
+  {
+    // bois-bois simple cisaillement, mêmes portances : mode f = 1,15·√(2β/(1+β))·√(2·My·fh·d)
+    const fh = 20, d = 12, My = 0.3 * 400 * Math.pow(12, 2.6);
+    const r = C.timberTimber({ fh1: fh, fh2: fh, t1: 200, t2: 200, d, My, Fax: 0, rope: 0 });
+    check('Johansen bois-bois, pièces épaisses → mode (f)', r.resultat.v, 1.15 * Math.sqrt(2 * My * fh * d), 1e-9);
+    const r2 = C.timberTimber({ fh1: fh, fh2: fh, t1: 10, t2: 200, d, My, Fax: 0, rope: 0 });
+    check('Johansen bois-bois, pièce 1 mince → mode (a) = f_h·t₁·d', r2.resultat.v, fh * 10 * d, 1e-9);
+    const r3 = C.timberTimber({ fh1: fh, fh2: fh, t1: 200, t2: 200, d, My, Fax: 1e6, rope: 0.25 });
+    check('Effet de corde plafonné à 25 % (boulons)', r3.resultat.v, 1.25 * 1.15 * Math.sqrt(2 * My * fh * d), 1e-9);
+    const thin = C.steelTimber({ fh, t1: 100, d, My, tp: 6, layout: 'simple' }).resultat.v;
+    const thick = C.steelTimber({ fh, t1: 100, d, My, tp: 12, layout: 'simple' }).resultat.v;
+    const mid = C.steelTimber({ fh, t1: 100, d, My, tp: 9, layout: 'simple' }).resultat.v;
+    check('Bois-métal : plaque 9 mm (d = 12) = moyenne mince / épaisse', mid, (thin + thick) / 2, 1e-9);
+  }
+  check('n_ef boulons n = 4, a₁ = 7d = 4^0,9·(7/13)^0,25', C.nefBolt(4, 84, 12, 0).resultat.v, Math.pow(4, 0.9) * Math.pow(7 / 13, 0.25), 1e-9);
+  check('n_ef boulons perpendiculaire au fil = n', C.nefBolt(4, 84, 12, 90).resultat.v, 4, 1e-9);
+  check('k_ef pointes a₁ = 12d interpolé (0,85 → 1)', C.kefNail(48, 4, false), 0.925, 1e-9);
+  {
+    const s = C.minSpacings('boulon', { d: 16 }, 0);
+    check('Tableau 8.4 : a₁ boulon d = 16, α = 0 → 5d', s.a1, 80, 1e-9);
+    check('Tableau 8.4 : a₃,t = max(7d ; 80)', s.a3t, 112, 1e-9);
+    check('Tableau 8.4 : a₄,t α = 90° = max((2 + 2)d ; 3d)', C.minSpacings('boulon', { d: 16 }, 90).a4t, 64, 1e-9);
+    check('Tableau 8.2 : a₁ pointe d = 4, ρ_k ≤ 420, α = 0 → 10d', C.minSpacings('pointe', { d: 4, rhok: 350 }, 0).a1, 40, 1e-9);
+    check('Tableau 8.5 : a₁ broche d = 12, α = 0 → 5d', C.minSpacings('broche', { d: 12 }, 0).a1, 60, 1e-9);
+  }
+  check('F_90,Rk b = 100, h = 300, h_e = 200 → 14·100·√(200/(1/3))', C.F90Rk({ b: 100, h: 300, he: 200 }).resultat.v, 1400 * Math.sqrt(600), 1e-9);
+  check('k_ser boulon d = 12, ρ_m = 420 → ρ^1,5·d/23', C.kser('boulon', 12, 420).resultat.v, Math.pow(420, 1.5) * 12 / 23, 1e-9);
+  check('k_ser acier-bois ×2', C.kser('broche', 12, 420, null, true).resultat.v, 2 * Math.pow(420, 1.5) * 12 / 23, 1e-9);
+  check('AN 8.1.2 (3) : raideurs dans [0,67 ; 1,5] et Δjeu ≤ 1 → cumul', C.cumulModes([{ nom: 'A', k: 100, R: 10, jeu: 0 }, { nom: 'B', k: 120, R: 20, jeu: 1 }]).resultat.v, 30, 1e-9);
+  check('AN 8.1.2 (3) : Δjeu = 2 mm → mode le plus rigide seul', C.cumulModes([{ nom: 'A', k: 100, R: 10, jeu: 0 }, { nom: 'B', k: 120, R: 20, jeu: 2 }]).resultat.v, 20, 1e-9);
+  check('AN 6.1.5 (4) : k_c,90 LC h = 405 > 300 → 1,75', C.kc90({ type: 'LC', h: 405 }).v, 1.75, 1e-9);
+  check('AN 6.1.5 (4) : k_c,90 massif h = 320 → 1,50', C.kc90({ type: 'massif', h: 320 }).v, 1.5, 1e-9);
+  check('AN 6.1.7 : k_cr massif 75 × 225, classe 1 → 0,67', C.kcrAN({ sc: 1, type: 'massif', b: 75, h: 225 }), 0.67, 1e-9);
+  check('AN 6.1.7 : k_cr LC classe 2, G/(G+Q) = 0,72 → 0,67', C.kcrAN({ sc: 2, type: 'LC', b: 120, h: 240, gRatio: 0.72 }), 0.67, 1e-9);
+  check('Compression oblique (6.16) α = 0 → f_c,0,d', C.fcAlpha(20, 2, 1.5, 0), 20, 1e-9);
+  check('Interaction (8.28) : (0,6)² + (0,8)² = 1', C.interaction(60, 100, 80, 100, false).taux, 1, 1e-9);
+
+  // =======================================================================
+  const e17 = await fx('ex17');
+  section('2. Exemple 17 — entrait, vis inclinées', e17.source + ' · ' + e17.pages);
+  {
+    const D = e17.donnees, A = e17.attendus, rho = M[D.bois].rhok;
+    const w = C.withdrawal({ d: D.d, d1: D.d1, lef: D.lef, rhok: rho, alpha: D.alpha });
+    const t = C.tension({ d1: D.d1, fu: D.fu });
+    const R = C.axialDesign({ withdrawal: w, tension: t, kmod: D.kmod, gammaM: D.gammaM, gammaM2: D.gammaM2 }).resultat.v;
+    const nef = C.nefScrewAxial(D.nColonnes).resultat.v;
+    check('f_ax,k (8.39)', w.valeurs.fax.v, A.faxk); check('F_ax,45°,Rk (8.38)', w.resultat.v, A.FaxRk);
+    check('F_t,Rk', t.resultat.v, A.FtRk); check('R_t,d = min(F_t,Rk/γ_M2 ; k_mod·F_ax,Rk/γ_M)', R, A.Rtd);
+    check('n_ef = 6^0,9', nef, A.nef);
+    check('Taux F·cos45°/(n_lignes·n_ef·R_t,d)', D.Fentrait * Math.cos(Math.PI / 4) / (D.nLignes * nef * R), A.taux);
+    const s = C.minSpacings('visAxiale', { d: D.d });
+    check('a₁ = 7d', s.a1, A.a1); check('a₂ = 5d', s.a2, A.a2); check('a₁,CG = 10d', s.a1CG, A.a1CG); check('a₂,CG = 4d', s.a2CG, A.a2CG);
+  }
+
+  const e18 = await fx('ex18');
+  section('3. Exemple 18 — pied de poteau', e18.source + ' · ' + e18.pages);
+  {
+    const D = e18.donnees, A = e18.attendus, rho = M[D.bois].rhok, P = D.pointes, Vv = D.vis;
+    const kef = C.kefNail(P.a1, P.d, false), nef = C.nefNail(P.nLig, P.a1, P.d, false).resultat.v;
+    check('k_ef (tableau 8.1, a₁ = 10d)', kef, A.kef); check('n_ef = 13^0,85', nef, A.nefPointes);
+    const Rd = P.RkTableau * D.kmod / D.gammaM;
+    check('F_v,Rd = n_col·n_ef·R_d (R_k du tableau XVI-19)', P.nCol * nef * Rd, A.FvRdPointes);
+    check('Taux pointes', D.Fd / (P.nCol * nef * Rd), A.tauxPointes, 0.012);
+    const plat = C.plateTension({ b: P.platB, t: P.tp, nHoles: P.nCol, d0: P.d0, fy: 275, fu: P.fuPlat, gammaM0: 1, gammaM2: D.gammaM2, F: D.Fd });
+    check('N_u,Rd plat S275 = 0,9·A_net·f_u/γ_M2', plat.resultat.v, A.NuPlat); check('Taux plat', plat.taux, A.tauxPlat);
+    const fh = C.fhNail(P.d, rho, false).resultat.v, My = C.MyNail(P.d, P.fu).resultat.v;
+    const joh = C.steelTimber({ fh, t1: P.tpen, d: P.d, My, tp: P.tp, layout: 'simple', Fax: 0, rope: 0 });
+    info('Johansen (8.10) pour la pointe Ø4 sur plat de 6 mm, sans effet de corde', joh.resultat.v, P.RkTableau, 'R_k du Manuel lu dans un tableau non reproduit');
+    const lef = Vv.l - Vv.tp * Math.SQRT2;
+    const w = C.withdrawal({ d: Vv.d, d1: Vv.d1, lef, rhok: rho, alpha: Vv.alpha }), t = C.tension({ d1: Vv.d1, fu: Vv.fu });
+    const R45 = C.axialDesign({ withdrawal: w, tension: t, kmod: D.kmod, gammaM: D.gammaM, gammaM2: D.gammaM2 }).resultat.v * Math.cos(Math.PI / 4);
+    check('l_ef = l − t·√2', lef, A.lefVis); check('f_ax,k', w.valeurs.fax.v, A.faxk); check('F_ax,Rk', w.resultat.v, A.FaxRk);
+    check('R_d·cos45° (composante de cisaillement)', R45, A.Rtd45);
+    const nv = C.nefScrewAxial(Vv.nLig).resultat.v;
+    check('n_ef = 5^0,9', nv, A.nefVis); check('Taux vis', D.Fd / (Vv.nCol * nv * R45), A.tauxVis);
+  }
+
+  const e19 = await fx('ex19');
+  section('4. Exemple 19 — renfort d\'appui par vis', e19.source + ' · ' + e19.pages);
+  {
+    const D = e19.donnees, A = e19.attendus, m = M[D.bois], Vv = D.vis;
+    const cp = C.compressionPerp({ F: D.N, b: D.b, l: D.lAppui, h: D.h, ext: [D.debord, null], fc90k: m.fc90k, kmod: D.kmod, gammaM: D.gammaMbois, type: 'LC' });
+    check('k_c,90 (AN 6.1.5 (4), h = 405 > 300)', cp.valeurs.kc90.v, A.kc90); check('σ_c,90,d', cp.valeurs.sigma.v, A.sigma); check('Taux sans renfort', cp.taux, A.tauxSansRenfort);
+    const lef = Vv.l - Vv.d;
+    const w = C.withdrawal({ d: Vv.d, d1: Vv.d1, lef, rhok: m.rhok, alpha: Vv.alpha });
+    check('l_ef = l − d', lef, A.lef); check('f_ax,k', w.valeurs.fax.v, A.faxk); check('F_ax,90°,Rk', w.resultat.v, A.FaxRk);
+    const b = C.screwBuckling({ d: Vv.d, d1: Vv.d1, fy: Vv.fy, rhok: m.rhok }), bv = b.valeurs;
+    check('c_h', bv.ch.v, A.ch); check('I_s', bv.I.v, A.I); check('N_cr', bv.Ncr.v, A.Ncr); check('N_pl', bv.Npl.v, A.Npl);
+    check('λ', bv.lambda.v, A.lambda); check('k', bv.k.v, A.k); check('κ', bv.kappa.v, A.kappa); check('R_k flambement', b.resultat.v, A.Rflambement);
+    const Rd = Math.min(w.resultat.v * D.kmod / D.gammaM, b.resultat.v / D.gammaM1);
+    check('R_d = min(F_ax,Rd ; R_flamb,d)', Rd, A.Rd);
+    const fc90d = m.fc90k * D.kmod / D.gammaMbois;
+    const rs = C.reinforcedSupport({ b: D.b, lef1: D.lAppui + D.debord, lef2: D.lef2, kc90: 1.75, fc90d, n: Vv.n, Rd, F: D.N });
+    check('k_c,90·b·l_ef,1·f_c,90,d + n·R_d', rs.valeurs.r1.v, A.r1); check('b·l_ef,2·f_c,90,d', rs.valeurs.r2.v, A.r2); check('Taux appui renforcé', rs.taux, A.taux);
+  }
+
+  const e20 = await fx('ex20');
+  section('5. Exemple 20 — entaille et renforts (hors liste du cahier des charges, ajouté)', e20.source + ' · ' + e20.pages);
+  {
+    const D = e20.donnees, A = e20.attendus, m = M[D.bois];
+    const n = C.notch({ V: D.V, b: D.b, h: D.h, hef: D.hef, x: D.x, i: D.i, type: 'LC', kcr: D.kcr, fvk: m.fvk, kmod: D.kmod, gammaM: D.gammaM });
+    check('k_v (6.62)', n.valeurs.kv.v, A.kv); check('Taux entaille', n.taux, A.tauxEntaille);
+    check('τ = 1,5·V/(b·h_ef) (sans k_cr, comme le Manuel)', 1.5 * D.V / (D.b * D.hef), A.tau);
+    const T = D.tige, g = C.gluedRod({ d: T.d, lad: T.lad, fk1k: T.fk1k, kappa1: T.kappa1, k1: T.k1, fub: T.fub, As: T.As, kmod: D.kmod, gammaM: D.gammaMC, gammaM2: D.gammaM2 });
+    check('R_ax,k tige collée', g.valeurs.Rax.v, A.Rax); check('R_t,k tige', g.valeurs.Rt.v, A.Rt); check('R_d tige', g.resultat.v, A.RdTige);
+    const ft = C.notchTension(D.V, D.hef / D.h).resultat.v;
+    check('F_t,90,d', ft, A.Ft90); check('Taux renfort tiges', ft / (T.n * g.resultat.v), A.tauxTige);
+    const Vv = D.vis, w = C.withdrawal({ d: Vv.d, d1: Vv.d1, lef: Vv.lef, rhok: m.rhok, alpha: Vv.alpha }), t = C.tension({ d1: Vv.d1, fu: Vv.fu });
+    const R = C.axialDesign({ withdrawal: w, tension: t, kmod: D.kmod, gammaM: D.gammaMC, gammaM2: D.gammaM2 }).resultat.v;
+    check('f_ax,k vis', w.valeurs.fax.v, A.faxk); check('F_ax,Rk vis', w.resultat.v, A.FaxRk); check('F_t,Rk vis', t.resultat.v, A.FtRk);
+    check('R_d vis', R, A.RdVis); check('Taux renfort vis', ft / (Vv.n * R), A.tauxVis);
+  }
+
+  const e21 = await fx('ex21');
+  section('6. Exemple 21 — nœud de treillis, broches et plats multiples', e21.source + ' · ' + e21.pages);
+  {
+    const D = e21.donnees, A = e21.attendus, m = M[D.bois];
+    const fh = C.fhBolt(D.d, m.rhok, 0, 'resineux').resultat.v, My = C.MyBolt(D.d, D.fu).resultat.v;
+    check('f_h,0,k (8.32)', fh, A.fh); check('M_y,Rk (8.30)', My, A.My);
+    const r = C.multiplePlates({ fh, t1: D.t1, t2: D.t2, d: D.d, My, tp: D.tp, nPlats: D.nPlats, plaque: D.plaque, Fax: 0, rope: 0 });
+    // Écart documenté (QUESTIONS.md Q4) : le Manuel omet le facteur 4 de (8.10) (d) pour le bois extérieur.
+    info('Bois extérieur, par plan — (8.10) d avec le facteur 4 de l\'EN', r.valeurs.ext.v, A.Rext, 'écart documenté : le Manuel omet le « 4 »');
+    const sansQuatre = fh * D.t1 * D.d * (Math.sqrt(2 + My / (fh * D.d * D.t1 * D.t1)) - 1);
+    check('Cause de l\'écart : (8.10) d SANS le facteur 4 redonne la valeur du Manuel', sansQuatre, A.Rext);
+    check('Bois intérieur, 2 plans (8.13 mode m)', 2 * r.valeurs.int.v, A.Rint);
+    check('Combinaison des plans 2·R_ext + 3·R_int avec la valeur R_ext du Manuel', 2 * A.Rext + 3 * A.Rint, A.Rk);
+    info('R_k par broche (8 plans), Lignum', r.resultat.v, A.Rk, '+4,3 % : effet de l\'écart sur R_ext');
+    const Rd = A.Rk * D.kmod / D.gammaM; check('R_d par broche (à partir du R_k du Manuel)', Rd, A.Rd);
+    info('R_d par broche, Lignum', r.resultat.v * D.kmod / D.gammaM, A.Rd);
+    const ms = { diagonale: ['nefDiag', 'tauxDiag'], montant: ['nefMont', 'tauxMont'], membrure: ['nefMemb', 'tauxMemb'] };
+    Object.keys(ms).forEach((k) => {
+      const B = D.barres[k], nef = C.nefBolt(B.n, D.a1, D.d, 0).resultat.v;
+      check('n_ef ' + k + ' (n = ' + B.n + ')', nef, A[ms[k][0]]); check('Taux ' + k, B.F / (D.nFiles * nef * Rd), A[ms[k][1]]);
+    });
+    const auto = C.multiplePlates({ fh, t1: D.t1, t2: D.t2, d: D.d, My, tp: D.tp, nPlats: D.nPlats, plaque: 'auto', Fax: 0, rope: 0 });
+    info('R_k par broche avec interpolation mince/épaisse (§8.2.3 (1), t = 8 < d = 12)', auto.resultat.v, A.Rk, 'le Manuel suppose des plaques épaisses');
+    const Bl = D.bloc, bs = C.blockShear({ Lnet_t: Bl.Lnet_t, Lnet_v: Bl.LvUtilise, t1: Bl.t, mode: 'c', ft0: Bl.ft0d, fv: Bl.fvd, Fd: D.barres.diagonale.F });
+    check('F_bs (annexe A, valeurs de calcul)', bs.resultat.v, A.Fbs); check('Taux bloc', bs.taux, A.tauxBloc);
+  }
+
+  const e22 = await fx('ex22');
+  section('7. Exemple 22 — faîtage articulé par vis inclinées', e22.source + ' · ' + e22.pages);
+  {
+    const D = e22.donnees, A = e22.attendus, rho = M[D.bois].rhok;
+    const w686 = C.withdrawal({ d: D.d, d1: D.d1, lef: D.lef, rhok: rho, alpha: 68.6 }), w30 = C.withdrawal({ d: D.d, d1: D.d1, lef: D.lef, rhok: rho, alpha: 30 });
+    const t = C.tension({ d1: D.d1, fu: D.fu });
+    check('f_ax,k', w686.valeurs.fax.v, A.faxk); check('F_ax,68,6°,Rk', w686.resultat.v, A.Fax686); check('F_ax,30°,Rk', w30.resultat.v, A.Fax30); check('F_t,Rk', t.resultat.v, A.FtRk);
+    const R686 = C.axialDesign({ withdrawal: w686, tension: t, kmod: D.kmod, gammaM: D.gammaM, gammaM2: D.gammaM2 }).resultat.v;
+    const R30 = C.axialDesign({ withdrawal: w30, tension: t, kmod: D.kmod, gammaM: D.gammaM, gammaM2: D.gammaM2 }).resultat.v;
+    check('R_d (68,6°)', R686, A.Rd686); check('R_d (30°)', R30, A.Rd30);
+    const nef = C.nefScrewAxial(D.n).resultat.v; check('n_ef = 2^0,9', nef, A.nef);
+    const F45 = D.deltaV / Math.cos(Math.PI / 4), F36 = D.deltaV / Math.cos(36.4 * Math.PI / 180);
+    check('F = ΔV/cos45°', F45, A.F45); check('F = ΔV/cos36,4°', F36, A.F364);
+    check('Taux (68,6°)', F45 / (D.nLignes * nef * R686), A.taux686); check('Taux (30°)', F36 / (D.nLignes * nef * R30), A.taux30);
+    const s = C.minSpacings('visAxiale', { d: D.d }); check('a₁', s.a1, A.a1); check('a₂', s.a2, A.a2); check('a₁,CG', s.a1CG, A.a1CG); check('a₂,CG', s.a2CG, A.a2CG);
+  }
+
+  const ct = await fx('codifab-traditionnels');
+  section('8. Guide CODIFAB — assemblages traditionnels, méthode avancée', ct.source);
+  {
+    const E = ct.embrevement, Ae = E.attendus, m = M[E.bois];
+    const r = C.embrevement({ Fd: E.Fd, alpha: E.alpha, barb: E.barb, harb: E.harb, bent: E.bent, hent: E.hent, htal: E.htal, ltal: E.ltal, mat: m, type: 'massif', kcr: E.kcr, kc90: E.kc90, kmod: E.kmod, gammaM: E.gammaM });
+    const [talon, about, entrait, ks] = r;
+    check('Embrèvement · τ_d talon', talon.sollicitation.v, Ae.tau); check('f_v,d', talon.resultat.v, Ae.fvd); checkPct('Taux talon', talon.taux, Ae.tauxTalon);
+    check("h'_tal,ef", about.valeurs.hef.v, Ae.hef); check('f_c,α/2,k', about.valeurs.fcak.v, Ae.fcak); check('σ about', about.sollicitation.v, Ae.sigma); check('f_c,α/2,d', about.resultat.v, Ae.fcad); checkPct('Taux about', about.taux, Ae.tauxAbout);
+    check('a', entrait.valeurs.a.v, Ae.a); check('a_ef', entrait.valeurs.aef.v, Ae.aef); check('σ_c,90,d', entrait.sollicitation.v, Ae.sigma90, 0.02); check('k_c,90·f_c,90,d', entrait.resultat.v, Ae.fc90d); checkPct('Taux entrait', entrait.taux, Ae.tauxEntrait);
+    check('k_ser embrèvement', ks.resultat.v, Ae.kser, E.toleranceKser);
+    const T = ct.tenon, At = T.attendus, G = T.guide;
+    const base = { bsol: T.bsol, hsol: T.hsol, hten: T.hten, lten: T.lten, bpor: T.bpor, mat: M[T.bois], kcr: T.kcr, kc90: T.kc90, kmod: T.kmod, gammaM: T.gammaM };
+    const t1 = C.tenonMortaise(Object.assign({}, base, { Vd: T.Vd, hsous: T.hsous }));
+    check('Tenon · τ_d tenon', t1[0].sollicitation.v, At.tauTenon); check('f_v,d', t1[0].resultat.v, At.fvd); checkPct('Taux tenon', t1[0].taux, At.tauxTenon);
+    const t2 = C.tenonMortaise(Object.assign({}, base, { Vd: G.VdMortaise, hsous: G.hsousMortaise }));
+    check('τ_d mortaise (valeurs du guide : V = 6 000 N, h = 60 mm)', t2[1].sollicitation.v, At.tauMortaise); checkPct('Taux mortaise', t2[1].taux, At.tauxMortaise);
+    check('σ_c,90,d tenon (V = 6 000 N)', t2[2].sollicitation.v, At.sigma); check('k_c,90·f_c,90,d', t2[2].resultat.v, At.fc90d); checkPct('Taux compression', t2[2].taux, At.tauxCompression);
+    const t3 = C.tenonMortaise(Object.assign({}, base, { Vd: T.Vd, hten: G.htenKser, hsous: G.hsousMortaise }));
+    check('k_ser,ten (h = 165 mm, valeur du guide)', t3[3].valeurs.kten.v, At.kten); check('k_ser,mor', t3[3].valeurs.kmor.v, At.kmor); check('k_ser', t3[3].resultat.v, At.kser);
+    const Q = ct.queueAronde, Aq = Q.attendus, Gq = Q.guide;
+    const qb = { bsol: Q.bsol, hsol: Q.hsol, hten: Q.hten, lten: Q.lten, btenHaut: Q.btenHaut, btenBas: Q.btenBas, bpor: Q.bpor, mat: M[Q.bois], kcr: Q.kcr, kc90: Q.kc90, kmod: Q.kmod, gammaM: Q.gammaM, Vd: Q.Vd };
+    const q1 = C.queueAronde(Object.assign({}, qb, { hsous: Gq.hsousMortaise }));
+    check("Queue d'aronde · τ_d tenon", q1[0].sollicitation.v, Aq.tauTenon); checkPct('Taux tenon', q1[0].taux, Aq.tauxTenon);
+    check('τ_d mortaise (h = 60 mm, valeur du guide)', q1[1].sollicitation.v, Aq.tauMortaise); checkPct('Taux mortaise', q1[1].taux, Aq.tauxMortaise);
+    check('σ_c,90,d', q1[2].sollicitation.v, Aq.sigma); checkPct('Taux compression', q1[2].taux, Aq.tauxCompression);
+    const q2 = C.queueAronde(Object.assign({}, qb, { btenHaut: Gq.bKser, hten: Gq.htenKser, hsous: Gq.hsousKser }));
+    check('k_ser,ten (valeurs du guide)', q2[3].valeurs.kten.v, Aq.kten); check('k_ser,mor', q2[3].valeurs.kmor.v, Aq.kmor); check('k_ser', q2[3].resultat.v, Aq.kser);
+    const Ch = ct.chevilles, Ac = Ch.attendus;
+    const c = C.chevilles({ Fd: Ch.Fd, alpha: Ch.alpha, n: Ch.n, d: Ch.d, bpor: Ch.bpor, hpor: Ch.hpor, dpor: Ch.dpor, kmod: Ch.kmod, gammaM: Ch.gammaM });
+    check('Chevilles · R_v,d = 9,5·n·d²·k_mod/γ_M', c[0].resultat.v, Ac.Rvd); checkPct('Taux cisaillement', c[0].taux, Ac.tauxCisaillement);
+    check('F_90,Rd porteur', c[1].resultat.v, Ac.F90Rd); checkPct('Taux fendage', c[1].taux, Ac.tauxFendage);
+  }
+
+  // =======================================================================
+  section('9. Cohérence avec le guide CODIFAB « tiges » (méthode simplifiée C4Ci)',
+    'Sur le domaine de validité du guide, la résistance EC5 complète ramenée à un effort non pondéré (k_mod = 0,6, γ_M = 1,3, ÷ 1,35) doit être ≥ la résistance simplifiée R = c·d·√e·n_ef [daN]. Effet de corde négligé, f_u minimal du domaine.');
+  {
+    const conv = (Rk) => Rk * 0.6 / 1.3 / 1.35 / 10;        // N caractéristiques → daN non pondérés
+    const nefTab = { pointes: { 2: 1.9, 3: 2.8, 4: 3.6, 5: 4.4, 6: 5.2, 7: 6.0, 8: 6.8 }, boulons: { 1: 1, 2: 1.5, 3: 2.1, 4: 2.7, 5: 3.4 }, vis: { 2: 1.5, 3: 2.1, 4: 2.7, 5: 3.4, 6: 3.9, 7: 4.5, 8: 5.1, 9: 5.7 } };
+    const fam = {};
+    const consider = (f, lab, ec5, simp) => {
+      const F = fam[f] = fam[f] || { n: 0, worst: { r: Infinity }, perOrgane: { r: Infinity } };
+      F.n++; const r = ec5.total / simp.total; if (r < F.worst.r) F.worst = { r, lab, ec5: ec5.total, simp: simp.total };
+      const r1 = ec5.one / simp.one; if (r1 < F.perOrgane.r) F.perOrgane = { r: r1, lab };
+    };
+    ['C18', 'C24', 'C30', 'GL24h'].forEach((g) => {
+      const mat = M[g];
+      // pointes lisses bois-bois simple cisaillement, d 2,5–6, sans pré-perçage, f_u = 600, a₁ = 12d (tableau 2 du guide)
+      // effet de corde : F_ax,Rk = f_ax,k·d·t_pen, f_ax,k = 20·10⁻⁶·ρ_k² (8.23), (8.25), plafonné à 15 %
+      [2.5, 3, 4, 5, 6].forEach((d) => [24, 36, 45, 60, 80].forEach((e) => [2, 4, 8].forEach((n) => {
+        if (e < 8 * d) return;
+        const fh = C.fhNail(d, mat.rhok, false).resultat.v, My = C.MyNail(d, 600).resultat.v;
+        const Fax = 20e-6 * mat.rhok * mat.rhok * d * e;
+        const Fv = C.timberTimber({ fh1: fh, fh2: fh, t1: e, t2: e, d, My, Fax, rope: 0.15 }).resultat.v;
+        const nef = C.nefNail(n, 12 * d, d, false).resultat.v;
+        consider('pointes', `${g} d=${d} e=${e} n=${n}`, { total: conv(Fv * nef), one: conv(Fv) }, { total: 1.4 * d * Math.sqrt(e) * nefTab.pointes[n], one: 1.4 * d * Math.sqrt(e) });
+      })));
+      // boulons bois-bois simple cisaillement, d 12–20, e 36–200, f_u = 400, a₁ = 5d ; effet de corde négligé (rondelles non définies)
+      [12, 16, 20].forEach((d) => [36, 75, 120, 200].forEach((e) => [1, 2, 3, 5].forEach((n) => {
+        const fh = C.fhBolt(d, mat.rhok, 0).resultat.v, My = C.MyBolt(d, 400).resultat.v;
+        const Fv = C.timberTimber({ fh1: fh, fh2: fh, t1: e, t2: e, d, My, Fax: 0, rope: 0 }).resultat.v;
+        const nef = C.nefBolt(n, 5 * d, d, 0).resultat.v;
+        consider('boulons bois-bois', `${g} d=${d} e=${e} n=${n}`, { total: conv(Fv * nef), one: conv(Fv) }, { total: 1.7 * d * Math.sqrt(e) * nefTab.boulons[n], one: 1.7 * d * Math.sqrt(e) });
+        const Fs = C.steelTimber({ fh, t1: e, d, My, tp: 6, layout: 'central', Fax: 0, rope: 0 }).resultat.v;
+        consider('boulons plaque centrale', `${g} d=${d} e=${e} n=${n}`, { total: conv(2 * Fs * nef), one: conv(2 * Fs) }, { total: 3.5 * d * Math.sqrt(e) * nefTab.boulons[n], one: 3.5 * d * Math.sqrt(e) });
+      })));
+      // tire-fonds entièrement filetés bois-bois simple cisaillement, d 6–12 (d₁ = 0,65d), f_u = 600, a₁ = 5d ;
+      // effet de corde : F_ax,Rk (8.38) avec l_ef = e, plafonné à 100 % (§8.2.2 (2))
+      [6, 8, 10, 12].forEach((d) => [36, 60, 100].forEach((e) => [2, 4, 9].forEach((n) => {
+        if (e < 6 * d) return;
+        const pr = C.fastenerProps('vis', { d, d1: 0.65 * d, fu: 600, prebored: d > 6, smoothShank: false }, mat);
+        const Fax = C.withdrawal({ d, d1: 0.65 * d, lef: e, rhok: mat.rhok, alpha: 90 }).resultat.v;
+        const Fv = C.timberTimber({ fh1: pr.fh, fh2: pr.fh, t1: e, t2: e, d: pr.d, My: pr.My, Fax, rope: 1 }).resultat.v;
+        const nef = pr.rules === 'pointe' ? C.nefNail(n, 5 * d, d, true).resultat.v : C.nefBolt(n, 5 * d, d, 0).resultat.v;
+        consider('tire-fonds bois-bois', `${g} d=${d} e=${e} n=${n} (règles ${pr.rules === 'pointe' ? 'pointes' : 'boulons'}, d_ef = ${pr.d.toFixed(2)})`,
+          { total: conv(Fv * nef), one: conv(Fv) }, { total: 2.6 * d * Math.sqrt(e) * nefTab.vis[n], one: 2.6 * d * Math.sqrt(e) });
+      })));
+    });
+    // Applications numériques du guide : contrôles stricts
+    {
+      const m = M.C24;
+      const fhN = C.fhNail(3.1, m.rhok, false).resultat.v, MyN = C.MyNail(3.1, 600).resultat.v;
+      const FvN = C.timberTimber({ fh1: fhN, fh2: fhN, t1: 45, t2: 30, d: 3.1, My: MyN, Fax: 20e-6 * m.rhok ** 2 * 3.1 * 30, rope: 0.15 }).resultat.v;
+      const eN = conv(FvN * C.nefNail(2, 12 * 3.1, 3.1, false).resultat.v);
+      check(`Guide p. 9 (2 pointes Ø3,1, C24, e = 30) : EC5 ${eN.toFixed(1)} daN ≥ 45,2 daN`, eN >= 45.2 ? 1 : 0, 1, 1e-9);
+      const fhB = C.fhBolt(16, m.rhok, 0).resultat.v, MyB = C.MyBolt(16, 400).resultat.v;
+      const eB = conv(C.timberTimber({ fh1: fhB, fh2: fhB, t1: 75, t2: 75, d: 16, My: MyB, Fax: 0, rope: 0 }).resultat.v * C.nefBolt(2, 80, 16, 0).resultat.v);
+      check(`Guide p. 17 (2 boulons Ø16, C24, e = 75) : EC5 ${eB.toFixed(0)} daN ≥ 353 daN`, eB >= 353 ? 1 : 0, 1, 1e-9);
+      const pr = C.fastenerProps('vis', { d: 6, d1: 0.65 * 6, fu: 600, prebored: false, smoothShank: false }, m);
+      const FaxV = C.withdrawal({ d: 6, d1: 3.9, lef: 30, rhok: m.rhok, alpha: 90 }).resultat.v;
+      const eV = conv(C.timberTimber({ fh1: pr.fh, fh2: pr.fh, t1: 45, t2: 30, d: pr.d, My: pr.My, Fax: FaxV, rope: 1 }).resultat.v * C.nefBolt(2, 30, 6, 0).resultat.v);
+      info(`Guide p. 25 (2 vis Ø6, C24, e = 30) avec d_ef = 1,1·d₁ (§8.7.1 (3))`, eV, 128, 'écart documenté (QUESTIONS.md Q7)');
+      const pr2 = C.fastenerProps('vis', { d: 6, d1: 3.9, fu: 600, prebored: false, smoothShank: true }, m);
+      const eV2 = conv(C.timberTimber({ fh1: pr2.fh, fh2: pr2.fh, t1: 45, t2: 30, d: pr2.d, My: pr2.My, Fax: FaxV, rope: 1 }).resultat.v * C.nefBolt(2, 30, 6, 0).resultat.v);
+      info('… même cas avec d_ef = d (partie lisse dans le plan de cisaillement)', eV2, 128, 'reste < 128 avec k_mod = 0,6 ; ≥ 128 avec k_mod = 0,8 (QUESTIONS.md Q6)');
+    }
+    window.__coherence = fam;
+    Object.keys(fam).forEach((f) => {
+      const F = fam[f];
+      const okOrg = F.perOrgane.r >= 1, okTot = F.worst.r >= 1;
+      if (okTot) check(`${f} : EC5 ≥ simplifié sur ${F.n} configurations (rapport mini ${F.worst.r.toFixed(2).replace('.', ',')})`, 1, 1, 1e-9);
+      else info(`${f} : rapport mini EC5/simplifié = ${F.worst.r.toFixed(2).replace('.', ',')} (${F.worst.lab}) ; par organe : ${F.perOrgane.r.toFixed(2).replace('.', ',')}`, F.worst.ec5, F.worst.simp, 'écart documenté, QUESTIONS.md');
+      if (!okOrg) info(`${f} : capacité par organe EC5 < simplifiée (pire : ${F.perOrgane.lab})`, F.perOrgane.r, 1);
+    });
+  }
+
+  flush();
+  out.innerHTML = html;
+  document.getElementById('summary').innerHTML = `<b class="${nKo ? 'ko' : 'ok'}">${nKo ? nKo + ' écart(s)' : 'Tous les tests passent'}</b> — ${nOk + nKo} contrôles${nInfo ? ', ' + nInfo + ' informations' : ''}`;
+  window.__asmTests = { nOk, nKo, nInfo };
+})();

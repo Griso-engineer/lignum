@@ -1,0 +1,9 @@
+{
+  "source": "Manuel du bois lamellé (Glulam Handbook) vol. 3, exemple 17 — assemblage d'un entrait par vis inclinées",
+  "pages": "124–126 (PDF p. 126–128)",
+  "tolerance": 0.01,
+  "donnees": { "bois": "GL28h", "classeService": 1, "kmod": 0.9, "gammaM": 1.3, "gammaM2": 1.25,
+    "d": 11, "d1": 7.5, "l": 300, "lef": 127, "fu": 1000, "alpha": 45, "nColonnes": 6, "nLignes": 4, "Fentrait": 270000 },
+  "attendus": { "faxk": 12.23, "FaxRk": 15540, "FtRk": 39761, "Rtd": 10760, "nef": 5.02, "taux": 0.88,
+    "a1": 77, "a2": 55, "a1CG": 110, "a2CG": 44 }
+}
