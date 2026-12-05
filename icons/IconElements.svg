@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="&#201;l&#233;ments">
+  <title>&#201;l&#233;ments</title>
+  <g stroke="#111110" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="36.54,58.23 26.34,64.12 19.2,44.69 29.4,38.8" fill="#EDEDED" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="12.06,55.88 26.34,64.12 19.2,44.69" fill="#D6D6D6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="107.94,99.46 97.74,105.35 90.6,85.91 100.8,80.02" fill="#EDEDED" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="83.46,97.1 97.74,105.35 90.6,85.91" fill="#D6D6D6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="19.2,19.95 111,72.96 100.8,78.84 9,25.84" fill="#EDEDED" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="111,85.91 100.8,91.8 100.8,78.84 111,72.96" fill="#D6D6D6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="9,38.8 100.8,91.8 100.8,78.84 9,25.84" fill="#D6D6D6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polyline points="32.46,14.65 32.46,28.79" fill="none" stroke="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="32.46,33.5 31.07,30.82 33.85,30.82" fill="#FE7C2B" stroke="#FE7C2B" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <polyline points="60,30.56 60,44.69" fill="none" stroke="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="60,49.4 58.61,46.72 61.39,46.72" fill="#FE7C2B" stroke="#FE7C2B" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <polyline points="87.54,46.46 87.54,60.59" fill="none" stroke="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="87.54,65.3 86.15,62.62 88.93,62.62" fill="#FE7C2B" stroke="#FE7C2B" stroke-width="1" vector-effect="non-scaling-stroke"/>
+  </g>
+</svg>

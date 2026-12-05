@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lignum · Tracés</title>
-  <meta name="description" content="Outil Tracés de vérification des éléments bois (poutres, poteaux) selon NF EN 1995-1-1 et 1995-1-2 avec Annexe nationale : ELU, feu, séisme, flèches, fiche pour note de calcul.">
+  <meta name="description" content="Outil Tracés de calcul des structures bois selon l'Eurocode 5 (NF EN 1995-1-1, 1995-1-2 et annexes nationales) : éléments, typologies structurelles, assemblages, fabrication.">
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23FE7C2B'/%3E%3Crect x='10' y='5' width='12' height='22' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,23 +14,26 @@
 </head>
 <body>
   <div class="rail" aria-hidden="true">
-    <span>Lignum — vérification des éléments bois</span>
+    <span>Lignum — calcul des structures bois</span>
     <b>tracés</b>
-    <span>NF EN 1995-1-1 · 1995-1-2 · AN</span>
+    <span>Eurocode 5 · NF EN 1995 · AN</span>
   </div>
 
   <header class="top">
-    <a class="logo" href="#/verification" aria-label="Lignum, accueil">lignum<i>.</i></a>
+    <a class="logo" href="#/" aria-label="Lignum, accueil">lignum<i>.</i></a>
     <div class="top-meta" id="topMeta"></div>
   </header>
 
-  <nav class="tool-tabs" id="nav" aria-label="Onglets">
-    <a href="#/verification" data-route="verification">Vérification</a>
+  <nav class="tool-tabs" id="nav" aria-label="Modules">
+    <a href="#/verification" data-route="verification" data-group="elements">Éléments</a>
+    <a href="#/typologies" data-route="typologies">Typologies</a>
+    <a href="#/assemblages" data-route="assemblages">Assemblages</a>
+    <a href="#/fabrication" data-route="fabrication">Fabrication</a>
     <a href="#/projets" data-route="projets">Projets</a>
-    <a href="#/resistances" data-route="resistances" class="minor">Résistances</a>
-    <a href="#/instabilites" data-route="instabilites" class="minor">Instabilités</a>
-    <a href="#/donnees" data-route="donnees" class="minor">Données</a>
-    <a href="#/methode" data-route="methode" class="minor">Méthode</a>
+    <a href="#/resistances" data-route="resistances" class="minor sub">Résistances</a>
+    <a href="#/instabilites" data-route="instabilites" class="minor sub">Instabilités</a>
+    <a href="#/donnees" data-route="donnees" class="minor sub">Données</a>
+    <a href="#/methode" data-route="methode" class="minor sub">Méthode</a>
   </nav>
 
   <main id="app"></main>
@@ -45,7 +48,7 @@
       </address>
     </div>
     <div class="foot-cols">
-      <div><b>Lignum</b><span>Vérification des poutres et poteaux bois de section rectangulaire</span></div>
+      <div><b>Lignum</b><span>Calcul des structures bois : éléments, typologies structurelles, assemblages, fabrication</span></div>
       <div><b>Référentiel</b><span>NF EN 1990, NF EN 1995-1-1 et 1995-1-2 avec leurs annexes nationales françaises ; propriétés EN 338:2016 et EN 14080:2013.</span></div>
       <div><b>Avertissement</b><span>Outil d'aide au calcul : les hypothèses et résultats restent à vérifier par l'ingénieur qui signe la note.</span></div>
     </div>

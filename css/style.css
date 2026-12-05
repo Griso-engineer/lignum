@@ -215,6 +215,37 @@ details.fold > summary::-webkit-details-marker { display: none; }
 .modal .row-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 9px 16px; font-size: 13px; font-weight: 600; z-index: 80; }
 
+/* ---------- Accueil : tuiles des modules ---------- */
+.mod-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.mod-tile {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: 22px 24px 20px; border: 1px solid var(--line); background: var(--paper);
+  color: var(--ink); text-decoration: none; min-height: 290px;
+  transition: border-color .15s ease;
+}
+.mod-tile:hover, .mod-tile:focus-visible { border-color: var(--rule); outline: none; }
+.mod-num { position: absolute; top: 18px; right: 22px; font-weight: 700; font-size: 14px; color: var(--muted); }
+.mod-icon { width: 140px; height: 140px; margin: -4px 0 10px -8px; transition: transform .15s ease; }
+.mod-tile:hover .mod-icon, .mod-tile:focus-visible .mod-icon { transform: translateY(-2px); }
+.mod-title { font-weight: 800; font-size: 20px; letter-spacing: -0.02em; line-height: 1.15; }
+.mod-tile:hover .mod-title { color: var(--ink); }
+.mod-sub { font-size: 13px; color: var(--muted); line-height: 1.45; max-width: 34em; }
+.mod-meta { margin-top: auto; padding-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; font-weight: 600; }
+.mod-count { color: var(--ink-2); }
+.mod-count::before { content: "●"; color: var(--c-coral); margin-right: 6px; font-size: 9px; vertical-align: 1px; }
+.mod-count.zero { color: var(--muted); font-weight: 500; }
+.mod-count.zero::before { content: none; }
+.mod-soon { background: var(--paper-2); color: var(--muted); padding: 1px 8px; }
+.soon { display: flex; gap: 28px; align-items: center; border-top: 1px solid var(--line); padding-top: 24px; flex-wrap: wrap; }
+.soon h3 { font-size: 22px; font-weight: 900; letter-spacing: -0.03em; margin-bottom: 8px; }
+.soon p { max-width: 36em; }
+.tool-tabs a[hidden] { display: none; }
+@media (max-width: 680px) {
+  .mod-grid { grid-template-columns: minmax(0, 1fr); }
+  .mod-tile { min-height: 0; }
+  .mod-icon { width: 112px; height: 112px; }
+}
+
 /* ---------- Pied ---------- */
 .foot { margin: 0 var(--pad); padding: 32px 0 48px; border-top: 1px solid var(--rule); }
 .foot-logo { font-weight: 900; font-size: clamp(43px, 9.6vw, 150px); letter-spacing: -0.06em; line-height: 0.85; color: var(--c-coral); }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Assemblages">
+  <title>Assemblages</title>
+  <g stroke="#111110" stroke-linecap="round" stroke-linejoin="round">
+    <polygon points="60,46.93 71.68,53.68 60,60.42 48.32,53.68" fill="#EDEDED" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="71.68,104.26 60,111 60,60.42 71.68,53.68" fill="#D6D6D6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="48.32,104.26 60,111 60,60.42 48.32,53.68" fill="#D6D6D6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="56.35,50.73 65.11,55.79 63.65,56.63 54.89,51.57" fill="#111110" stroke-width="1" vector-effect="non-scaling-stroke"/>
+    <polygon points="56.35,30.5 65.11,35.55 63.65,36.4 54.89,31.34" fill="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="65.11,55.79 63.65,56.63 63.65,36.4 65.11,35.55" fill="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="54.89,51.57 63.65,56.63 63.65,36.4 54.89,31.34" fill="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="41.02,9 90.66,37.66 78.98,44.4 29.34,15.74" fill="#EDEDED" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="90.66,54.52 78.98,61.26 78.98,44.4 90.66,37.66" fill="#D6D6D6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <polygon points="29.34,32.6 78.98,61.26 78.98,44.4 29.34,15.74" fill="#D6D6D6" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <circle cx="51.24" cy="33.45" r="1.43" fill="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <circle cx="57.08" cy="36.82" r="1.43" fill="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <circle cx="54.16" cy="41.88" r="1.43" fill="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <circle cx="51.97" cy="64.21" r="1.43" fill="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <circle cx="56.35" cy="66.74" r="1.43" fill="#FE7C2B" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+  </g>
+</svg>

@@ -616,7 +616,7 @@
     const copy = JSON.parse(JSON.stringify(state));
     let it = itemId && p.items.find((x) => x.id === itemId);
     if (!it) { it = { id: ST.uid(), created: Date.now() }; p.items.push(it); }
-    Object.assign(it, { name: state.name || 'Sans nom', state: copy, updated: Date.now(), summary: summaryOf(copy) });
+    Object.assign(it, { module: 'elements', name: state.name || 'Sans nom', state: copy, updated: Date.now(), summary: summaryOf(copy) });
     db.current = { projectId, itemId: it.id };
     dirty = false; db.draft = state; db.draftDirty = false;
     if (!ST.save(db)) toast('Stockage du navigateur plein : exportez puis supprimez d\'anciens projets.');
@@ -809,14 +809,76 @@
     }
   });
 
+  // ======================================================================
+  //  ACCUEIL — 4 modules
+  // ======================================================================
+  const MODULES = [
+    { id: 'elements', title: 'Éléments', sub: 'Vérification EC5 des poutres, poteaux et pannes, prédimensionnement', route: 'verification', icon: 'icons/IconElements.svg', ready: true },
+    { id: 'typologies', title: 'Typologies structurelles', sub: 'Poutres courbes et à inertie variable, arcs, fermes, treillis, portiques', route: 'typologies', icon: 'icons/IconTypologies.svg' },
+    { id: 'assemblages', title: 'Assemblages', sub: 'Assemblages bois par typologie de nœud, note de calcul niveau EXE', route: 'assemblages', icon: 'icons/IconAssemblages.svg' },
+    { id: 'fabrication', title: 'Fabrication', sub: 'Procédés, dimensions maximales, catalogues de sections, base CLT', route: 'fabrication', icon: 'icons/IconFabrication.svg' }
+  ];
+  const ELEMENT_ROUTES = ['verification', 'resistances', 'instabilites', 'donnees', 'methode'];
+  // module d'un calcul enregistré (les vérifications antérieures aux modules sont des « éléments »)
+  const moduleOf = (it) => it.module || 'elements';
+
+  function moduleCount(m) {
+    const { p } = crumb();
+    if (!p) return null;
+    const n = p.items.filter((it) => moduleOf(it) === m.id).length;
+    return n === 0 ? 'Aucun calcul' : `${n} calcul${n > 1 ? 's' : ''}`;
+  }
+
+  function renderAccueil(appEl) {
+    const { p } = crumb();
+    appEl.innerHTML = `<div class="page">
+      <div class="block-head"><span class="num">—</span><h2>Calcul des structures bois</h2>
+        <p>Eurocode 5 — NF EN 1995-1-1, 1995-1-2 et annexes nationales françaises.${p ? ` Projet ouvert : <b style="color:var(--ink)">${esc(p.name)}</b>.` : ' Aucun projet ouvert : ouvrez-en un depuis l\'onglet <a href="#/projets">Projets</a> pour voir ses calculs.'}</p></div>
+      <div class="mod-grid">
+        ${MODULES.map((m, i) => {
+          const cnt = moduleCount(m);
+          return `<a class="mod-tile" href="#/${m.route}">
+            <span class="mod-num">${String(i + 1).padStart(2, '0')}</span>
+            <img class="mod-icon" src="${m.icon}" alt="" width="120" height="120">
+            <span class="mod-title">${m.title}</span>
+            <span class="mod-sub">${m.sub}</span>
+            <span class="mod-meta">${m.ready ? '' : '<span class="mod-soon">Bientôt disponible</span>'}${cnt ? `<span class="mod-count${cnt === 'Aucun calcul' ? ' zero' : ''}">${cnt}</span>` : ''}</span>
+          </a>`;
+        }).join('')}
+      </div>
+    </div>`;
+  }
+
+  function renderSoon(m) {
+    return (appEl) => {
+      appEl.innerHTML = `<div class="page">
+        <div class="block-head"><span class="num">${String(MODULES.indexOf(m) + 1).padStart(2, '0')}</span><h2>${m.title}</h2><p>${m.sub}.</p></div>
+        <div class="soon">
+          <img src="${m.icon}" alt="" width="160" height="160">
+          <div><h3>Bientôt disponible</h3>
+            <p class="muted">Ce module est en préparation. Les calculs enregistrés ici apparaîtront dans le projet ouvert, comme ceux du module Éléments.</p>
+            <a class="btn" href="#/">← Accueil</a> <a class="btn" href="#/verification">Module Éléments</a></div>
+        </div>
+      </div>`;
+    };
+  }
+
   // ---------- routage ----------
   function route() {
-    const r = (location.hash.replace(/^#\/?/, '') || 'verification').split('/')[0];
-    $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.route === r));
+    const r = (location.hash.replace(/^#\/?/, '') || 'accueil').split('/')[0];
+    const inElements = ELEMENT_ROUTES.includes(r);
+    $$('#nav a').forEach((a) => {
+      a.classList.toggle('active', a.dataset.route === r || (a.dataset.group === 'elements' && inElements));
+      if (a.classList.contains('sub')) a.hidden = !inElements;     // sous-onglets du module Éléments
+    });
     const { p } = crumb();
-    $('#topMeta').innerHTML = p ? `${esc(p.name)}<span>${p.items.length} vérification${p.items.length > 1 ? 's' : ''}</span>` : 'Vérification bois<span>NF EN 1995-1-1 + AN</span>';
-    const views = { verification: renderVerification, resistances: renderResistances, instabilites: renderInstabilites, donnees: renderDonnees, methode: renderMethode, projets: renderProjets };
-    (views[r] || renderVerification)(app);
+    $('#topMeta').innerHTML = p ? `${esc(p.name)}<span>${p.items.length} calcul${p.items.length > 1 ? 's' : ''}</span>` : 'Calcul des structures bois<span>Eurocode 5 + AN</span>';
+    const views = {
+      accueil: renderAccueil, verification: renderVerification, resistances: renderResistances, instabilites: renderInstabilites,
+      donnees: renderDonnees, methode: renderMethode, projets: renderProjets,
+      typologies: renderSoon(MODULES[1]), assemblages: renderSoon(MODULES[2]), fabrication: renderSoon(MODULES[3])
+    };
+    (views[r] || renderAccueil)(app);
     if (r !== 'verification') window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);

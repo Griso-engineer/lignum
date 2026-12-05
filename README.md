@@ -42,4 +42,12 @@ powershell -ExecutionPolicy Bypass -File serve.ps1
 | `js/ec5.js` | Moteur de calcul (fonction pure `LignumEC5.compute`) |
 | `js/store.js` | État par défaut, projets (localStorage) |
 | `js/report.js` | Fiche NDC et exports |
-| `js/app.js` | Interface |
+| `js/app.js` | Interface : accueil 4 modules, vérification, projets |
+| `icons/*.svg` | Icônes des modules (axonométrie isométrique), réutilisables dans les en-têtes |
+| `tools/make-icons.ps1` | Génère les icônes : `powershell -ExecutionPolicy Bypass -File tools/make-icons.ps1 [-Accent '#E30613']` |
+
+## Modules
+
+Page d'accueil (`#/`) : **Éléments** (`#/verification`, opérationnel), **Typologies structurelles** (`#/typologies`),
+**Assemblages** (`#/assemblages`), **Fabrication** (`#/fabrication`) — ces trois derniers en préparation.
+Chaque tuile indique le nombre de calculs du module dans le projet ouvert.
