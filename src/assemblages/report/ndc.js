@@ -22,10 +22,15 @@
     return nf(v.v, 3) + (v.unite ? ' ' + v.unite : '');
   }
 
-  /** Taux maximal et critère d'un calcul. */
+  /** Taux maximal et critère d'un calcul. Les dispositions constructives (espacements) sont des
+   *  contrôles de conformité : elles ne fixent le taux affiché que si elles ne sont pas respectées. */
   function summary(res) {
     let m = 0, gov = null;
-    (res.verifs || []).forEach((v) => { if (v.statut !== 'info' && v.taux != null && v.taux > m) { m = v.taux; gov = v; } });
+    (res.verifs || []).forEach((v) => {
+      if (v.statut === 'info' || v.taux == null) return;
+      if (/espacements/.test(v.id) && v.statut !== 'nok') return;
+      if (v.taux > m) { m = v.taux; gov = v; }
+    });
     return { taux: m, gov, ok: (res.verifs || []).every((v) => v.statut !== 'nok') };
   }
 
@@ -47,8 +52,9 @@
     const sm = summary(a.res);
     let n = 0;
     const H2 = (t) => `<h2><span class="n">${++n}</span>${t}</h2>`;
-    const head = (pg) => R.head({ name: a.repere + ' — ' + s.id }, a.project, pg);
-    const params = s.params.map((p) => `<div><span>${esc(p.label)}</span><b>${esc(a.params[p.k])}${p.unite ? ' ' + p.unite : ''}</b></div>`).join('');
+    const head = (pg) => R.head({ name: a.repere + ' — ' + s.id, kind: 'Assemblage bois' }, a.project, pg);
+    const pv = (p) => { const v = a.params[p.k]; const o = p.type === 'sel' && (p.options || []).find((x) => String(x[0]) === String(v)); return o ? o[1] : v; };
+    const params = s.params.filter((p) => pv(p) !== '' && pv(p) != null).map((p) => `<div><span>${esc(p.label)}</span><b>${esc(pv(p))}${p.unite ? ' ' + p.unite : ''}</b></div>`).join('');
     const KM = window.LIGNUM_DATA.KMOD[a.sc || 1];
     const combosT = `<table><thead><tr><th>Combinaison</th><th>Durée</th><th class="num">k_mod</th>${s.efforts.map((e) => `<th class="num">${esc(e.label)} [${e.unite}]</th>`).join('')}</tr></thead><tbody>
       ${(a.combos || []).map((c) => `<tr><td>${esc(c.nom)}</td><td>${esc((window.LIGNUM_DATA.DURATIONS.find((d) => d[0] === c.duree) || ['', ''])[1])}</td><td class="num">${nf(KM[c.duree || 'MT'])}</td>${s.efforts.map((e) => `<td class="num">${nf(+c[e.k] || 0)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -84,7 +90,7 @@
   function projectPages(list, opts) {
     const R = window.LignumReport;
     const rows = list.map((a, i) => { const sm = summary(a.res); return `<tr${sm.ok ? '' : ' class="gov"'}><td>${esc(a.repere)}</td><td>${esc(a.solution.groupe)} — ${esc((window.LignumAsm.model.GROUPES.find((g) => g[0] === a.solution.groupe) || ['', ''])[1])}</td><td>${esc(a.solution.titre)}</td><td class="num">${pct(sm.taux)}</td><td>${esc(sm.gov ? sm.gov.titre : '—')}</td></tr>`; }).join('');
-    const first = `<section class="rp-page">${R.head({ name: 'Assemblages' }, list[0] && list[0].project, 'synthèse')}
+    const first = `<section class="rp-page">${R.head({ name: 'Assemblages', kind: 'Assemblages bois' }, list[0] && list[0].project, 'synthèse')}
       <div class="rp-title"><h1>Assemblages — synthèse du projet</h1><p>${list.length} assemblage${list.length > 1 ? 's' : ''} vérifié${list.length > 1 ? 's' : ''} selon NF EN 1995-1-1 + A1 + A2 et AN</p></div>
       <table><thead><tr><th>Repère</th><th>Typologie</th><th>Solution</th><th class="num">Taux max.</th><th>Critère dimensionnant</th></tr></thead><tbody>${rows}</tbody></table></section>`;
     return first + list.map((a) => pages(a, opts)).join('');

@@ -173,7 +173,7 @@
     params: headParams(plateParams({ tp: 8 }), { d: 12, fu: 360, organe: 'broche', n1: 2, n2: 2, p1: 60, p2: 60 }), build: headBuild('platCentral'), run: (P, c, x) => headRun(P, c, x, 'platCentral'),
     limites: 'Plat central en fente (8.11) dans la poutre et dans le poteau.' });
   add({ id: 'B3', groupe: 'B', titre: 'Poutre moisée boulonnée', organe: 'boulon', materiaux: ['bois-bois'], efforts: EFF_RH,
-    params: headParams([], { b: 75, h: 300, bc: 160, hc: 160, d: 16, n1: 2, n2: 2, p1: 80, p2: 85 }), build: headBuild('moises'), run: (P, c, x) => headRun(P, c, x, 'moises'),
+    params: headParams([], { b: 75, h: 300, bc: 200, hc: 200, d: 16, n1: 2, n2: 2, p1: 80, p2: 85 }), build: headBuild('moises'), run: (P, c, x) => headRun(P, c, x, 'moises'),
     limites: 'Deux moises boulonnées de part et d\'autre du poteau (8.7) ; R est repris par les boulons.' });
 
   /** Produit sous ETA : équerres, étriers, sabots, connecteurs cachés. */
@@ -625,12 +625,12 @@
     const one = Object.assign({}, z); s.efforts.forEach((e) => { one[e.k] = ex[e.k] != null ? ex[e.k] : 10; });
     // efforts d'exemple réalistes par solution (kN, kN·m)
     const EX = {
-      A1: { N: 60, V: 8, M: 2 }, A2: { N: 80, V: 10, M: 3 }, A3: { N: 60, V: 8, M: 0 }, A4: { N: 40, V: 10, M: 0 }, A5: { N: 80, V: 20, M: 12 },
+      A1: { N: 60, V: 8, M: 2 }, A2: { N: 60, V: 8, M: 2 }, A3: { N: 60, V: 8, M: 0 }, A4: { N: 35, V: 8, M: 0 }, A5: { N: 80, V: 20, M: 12 },
       B1: { R: 60, H: 5 }, B2: { R: 60, H: 5 }, B3: { R: 25, H: 3 }, B4: { F1: 4, F2: 1 }, B5: { V: 10 },
-      C1: { F1: 10, F2: 0.5 }, C2: { F1: 15, F2: 1 }, C3: { V: 8 }, C4: { V: 25 }, C5: { V: 4.5 }, C6: { V: 3 },
+      C1: { F1: 10, F2: 0.5 }, C2: { F1: 15, F2: 1 }, C3: { V: 8 }, C4: { V: 22 }, C5: { V: 4.5 }, C6: { V: 3 },
       D1: { N: -20, V: 12 }, D2: { N: -6, V: 3 }, D3: { F1: 8, F2: 3 },
-      E1: { F: 15 }, E2: { F: 15 }, E3: { F: 400 }, E4: { F: 80 },
-      F1: { V: 20 }, F2: { N: -30, V: 25 }, F3: { V: 30, N: 150 },
+      E1: { F: 15 }, E2: { F: 15 }, E3: { F: 400 }, E4: { F: 65 },
+      F1: { V: 20 }, F2: { N: -30, V: 25 }, F3: { V: 22, N: 90 },
       G1: { R: 200 }, G2: { V: 15 }, G3: { V: 20, M: 12 }, G4: { M: 600 }, G5: { F: 12 },
       H1: { V: 8 }, H2: { V: 12 }, H3: { V: 12 }, H4: { V: 10 }, H5: { F1: 12, F2: 6 }, I1: { N: 20, V: 10, M: 1 }
     };

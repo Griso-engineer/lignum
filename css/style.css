@@ -341,3 +341,42 @@ details.fold > summary::-webkit-details-marker { display: none; }
   .rp-page h2, .rp-page h3 { break-after: avoid; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Module Assemblages ---------- */
+.asm-tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 8px; }
+.asm-tools input[type=search] { flex: 1 1 320px; padding: 9px 12px; border: 1px solid var(--rule); font: inherit; font-size: 14px; background: var(--paper); }
+.asm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; padding: 4px 0 18px; }
+.asm-tile { border: 1px solid var(--rule); background: var(--paper); display: flex; flex-direction: column; }
+.asm-tile:hover { border-color: var(--ink); }
+.asm-thumb { aspect-ratio: 26 / 17; background: #fff; border-bottom: 1px solid var(--rule); display: flex; align-items: center; justify-content: center; }
+.asm-thumb img { width: 100%; height: auto; display: block; }
+.asm-tile-b { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.asm-tile-b h3 { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }
+.asm-tile-b p { margin: 0 0 6px; font-size: 12px; }
+.asm-tile-b .btn { align-self: flex-start; margin-top: auto; }
+.asm-id { font-size: 11px; font-weight: 800; color: var(--c-coral); letter-spacing: 0.04em; }
+.asm-calcs { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--rule); font-size: 12.5px; }
+.asm-calcs li { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; }
+.asm-cols { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(260px, 320px); gap: 18px; align-items: start; margin-top: 14px; }
+.asm-form .fields { gap: 8px 10px; }
+.asm-form .field .hint { font-size: 11px; color: var(--muted, #777); }
+.asm-combos input, .asm-combos select { width: 100%; min-width: 52px; }
+.asm-combos select { min-width: 92px; }
+.asm-views { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.asm-3d { border: 1px solid var(--rule); background: #fff; }
+.asm-3d img { display: block; }
+.asm-2d { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 10px; }
+.asm-2d svg { width: 100%; height: auto; border: 1px solid var(--rule); background: #fff; display: block; }
+.asm-res { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+.asm-v { border-top: 1px solid var(--rule); padding: 7px 0; cursor: pointer; }
+.asm-v.nok .asm-v-t { color: var(--c-red-ink, #b00010); }
+.asm-v-h { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.asm-v-h .ratio { font-weight: 800; white-space: nowrap; }
+.asm-v-d { display: none; padding: 6px 0 2px; }
+.asm-v.open > .asm-v-d { display: block; }
+.asm-sous { margin-left: 10px; cursor: default; }
+.asm-sous > .asm-v-d { display: block; }
+.asm-kv { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 1px 0; border-bottom: 1px dotted var(--rule); }
+.asm-kv b { white-space: nowrap; }
+@media (max-width: 1280px) { .asm-cols { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); } .asm-res { grid-column: 1 / -1; position: static; max-height: none; } }
+@media (max-width: 860px) { .asm-cols { grid-template-columns: 1fr; } }

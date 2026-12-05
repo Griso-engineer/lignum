@@ -549,9 +549,14 @@
     const list = db.projects.map((p) => {
       const isCur = db.current && db.current.projectId === p.id;
       const rows = p.items.map((it) => {
-        const sm = it.summary || summaryOf(it.state) || {};
+        const isAsm = moduleOf(it) === 'assemblages';
+        const sm = it.summary || (isAsm ? {} : summaryOf(it.state)) || {};
         const isIt = isCur && db.current.itemId === it.id;
         const pc = (x) => (x == null ? '—' : pct(x));
+        if (isAsm) {
+          return `<tr><td><b>${esc(it.name)}</b></td><td colspan="2">Assemblage ${esc(sm.sol || '')}</td><td class="num" colspan="4">${sm.max != null ? 'taux max. ' + pct(sm.max) + (sm.critere ? ' — ' + esc(sm.critere) : '') : ''}</td><td>${pill(sm.max)}</td><td class="f">${new Date(it.updated).toLocaleDateString('fr-FR')}</td>
+          <td style="white-space:nowrap"><button class="btn sm" data-act="open" data-p="${p.id}" data-i="${it.id}">Ouvrir</button> <button class="btn sm ghost" data-act="dupItem" data-p="${p.id}" data-i="${it.id}">Dupliquer</button> <button class="btn sm ghost" data-act="delItem" data-p="${p.id}" data-i="${it.id}">Supprimer</button></td></tr>`;
+        }
         return `<tr${isIt ? ' class="gov"' : ''}><td><b>${esc(it.name)}</b></td><td>${esc(sm.sec || '')}</td><td class="num">${fmt(+sm.L, 2)} m</td><td class="num">${pc(sm.elu)}</td><td class="num">${pc(sm.feu)}</td><td class="num">${pc(sm.sei)}</td><td class="num">${pc(sm.els)}</td><td>${pill(sm.max)}</td><td class="f">${new Date(it.updated).toLocaleDateString('fr-FR')}</td>
           <td style="white-space:nowrap"><button class="btn sm" data-act="open" data-p="${p.id}" data-i="${it.id}">Ouvrir</button> <button class="btn sm ghost" data-act="dupItem" data-p="${p.id}" data-i="${it.id}">Dupliquer</button> <button class="btn sm ghost" data-act="delItem" data-p="${p.id}" data-i="${it.id}">Supprimer</button></td></tr>`;
       }).join('');
@@ -765,13 +770,19 @@
     }
     else if (a === 'open' || a === 'dupItem' || a === 'delItem') {
       const p = db.projects.find((x) => x.id === b.dataset.p), it = p.items.find((x) => x.id === b.dataset.i);
+      if (a === 'open' && moduleOf(it) !== 'elements') {
+        db.current = { projectId: p.id, itemId: db.current && db.current.itemId };
+        ST.save(db);
+        location.hash = '#/' + moduleOf(it) + '/calcul/' + it.id;
+        return;
+      }
       if (a === 'open') {
         if (dirty && !(await confirmBox('Ouvrir', 'Les modifications non enregistrées de la vérification en cours seront perdues. Continuer ?'))) return;
         state = ST.upgrade(JSON.parse(JSON.stringify(it.state)));
         db.current = { projectId: p.id, itemId: it.id }; dirty = false; persistDraft();
         location.hash = '#/verification';
       } else if (a === 'dupItem') {
-        const c = JSON.parse(JSON.stringify(it)); c.id = ST.uid(); c.name = it.name + ' (copie)'; c.state.name = c.name; c.updated = Date.now();
+        const c = JSON.parse(JSON.stringify(it)); c.id = ST.uid(); c.name = it.name + ' (copie)'; if (c.state) c.state.name = c.name; c.updated = Date.now();
         p.items.splice(p.items.indexOf(it) + 1, 0, c); ST.save(db); route();
       } else {
         if (!(await confirmBox('Supprimer', `Supprimer la vérification « ${esc(it.name)} » ?`))) return;
@@ -786,7 +797,9 @@
     }
     else if (a === 'reportProj') {
       const p = db.projects.find((x) => x.id === b.dataset.p);
-      window.LignumReport.open(p.items.map((it) => ({ state: ST.upgrade(JSON.parse(JSON.stringify(it.state))), project: p.name })));
+      const els = p.items.filter((it) => moduleOf(it) === 'elements');
+      if (!els.length) { toast('Aucune vérification d\'élément dans ce projet (les assemblages ont leur NDC dans leur module).'); return; }
+      window.LignumReport.open(els.map((it) => ({ state: ST.upgrade(JSON.parse(JSON.stringify(it.state))), project: p.name })));
     }
   });
 
@@ -815,7 +828,7 @@
   const MODULES = [
     { id: 'elements', title: 'Éléments', sub: 'Vérification EC5 des poutres, poteaux et pannes, prédimensionnement', route: 'verification', icon: 'icons/IconElements.svg', ready: true },
     { id: 'typologies', title: 'Typologies structurelles', sub: 'Poutres courbes et à inertie variable, arcs, fermes, treillis, portiques', route: 'typologies', icon: 'icons/IconTypologies.svg' },
-    { id: 'assemblages', title: 'Assemblages', sub: 'Assemblages bois par typologie de nœud, note de calcul niveau EXE', route: 'assemblages', icon: 'icons/IconAssemblages.svg' },
+    { id: 'assemblages', title: 'Assemblages', sub: 'Assemblages bois par typologie de nœud, note de calcul niveau EXE', route: 'assemblages', icon: 'icons/IconAssemblages.svg', ready: true },
     { id: 'fabrication', title: 'Fabrication', sub: 'Procédés, dimensions maximales, catalogues de sections, base CLT', route: 'fabrication', icon: 'icons/IconFabrication.svg' }
   ];
   const ELEMENT_ROUTES = ['verification', 'resistances', 'instabilites', 'donnees', 'methode'];
@@ -873,17 +886,24 @@
     });
     const { p } = crumb();
     $('#topMeta').innerHTML = p ? `${esc(p.name)}<span>${p.items.length} calcul${p.items.length > 1 ? 's' : ''}</span>` : 'Calcul des structures bois<span>Eurocode 5 + AN</span>';
+    // modules fournis par d'autres scripts (ex. src/assemblages/ui/page.js) : window.LignumViews[route](app, segments)
+    const EXT = window.LignumViews || {};
     const views = {
       accueil: renderAccueil, verification: renderVerification, resistances: renderResistances, instabilites: renderInstabilites,
       donnees: renderDonnees, methode: renderMethode, projets: renderProjets,
-      typologies: renderSoon(MODULES[1]), assemblages: renderSoon(MODULES[2]), fabrication: renderSoon(MODULES[3])
+      typologies: EXT.typologies || renderSoon(MODULES[1]), assemblages: EXT.assemblages || renderSoon(MODULES[2]), fabrication: EXT.fabrication || renderSoon(MODULES[3])
     };
-    (views[r] || renderAccueil)(app);
-    if (r !== 'verification') window.scrollTo(0, 0);
+    const segs = (location.hash.replace(/^#\/?/, '') || '').split('/').slice(1);
+    (views[r] || renderAccueil)(app, segs);
+    if (r !== 'verification' && !segs.length) window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
   window.addEventListener('beforeunload', () => { db.draft = state; db.draftDirty = dirty; ST.save(db); });
+  // API partagée avec les autres modules (assemblages…) : projets, enregistrement, boîtes de dialogue
+  window.LignumApp = {
+    fmt, fmtG, pct, esc, sectionSvg, get state() { return state; },
+    db: () => db, save: () => ST.save(db), uid: ST.uid, crumb, toast, modal, confirmBox, route,
+    moduleOf, MODULES
+  };
   route();
-
-  window.LignumApp = { fmt, fmtG, pct, esc, sectionSvg, get state() { return state; } };
 })();

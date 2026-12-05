@@ -42,7 +42,7 @@
   function head(s, project, page) {
     const date = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
     return `<header class="rp-head">
-      <div class="l"><b>${esc(project || 'Note de calcul')}</b>Vérification d'élément bois — NF EN 1995${opts.ref ? ' · ' + esc(opts.ref) : ''}</div>
+      <div class="l"><b>${esc(project || 'Note de calcul')}</b>${esc(s.kind || 'Vérification d\'élément bois')} — NF EN 1995${opts.ref ? ' · ' + esc(opts.ref) : ''}</div>
       <div class="r">${opts.logo ? '<div class="logo-s">tracés</div>' : ''}${esc(s.name)} · ${date}${page ? ' · ' + page : ''}</div>
     </header>`;
   }
