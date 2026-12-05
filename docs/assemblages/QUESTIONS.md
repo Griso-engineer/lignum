@@ -26,4 +26,18 @@ charges, **aucune formule n'a été ajustée pour coller** : chaque écart est e
   est documenté en tête de `core/verif.js`.
 - **Formules** : texte Unicode lisible (pas de KaTeX), cohérent avec le reste de Lignum.
 - **Rendu 3D** : Firmitas n'utilise pas three.js mais son propre moteur à tampon de profondeur (`js/r3d.js`) ;
-  c'est lui qui sera repris (phase 3), étendu aux pièces inclinées.
+  c'est lui qui est repris (`src/assemblages/view/r3d.js`), étendu aux pièces inclinées ; vue orientable à la souris.
+- **Produits sous ETA** (équerres, étriers, sabots, connecteurs cachés, équerres CLT) : l'utilisateur saisit
+  le n° d'ETA et les résistances caractéristiques R_k ; Lignum applique k_mod/γ_M et l'interaction
+  déclarée. Aucune base de produits n'est embarquée.
+- **Taux affiché** : les espacements posés exactement au minimum donnent un taux de conformité de 100 % ;
+  ils ne pilotent le taux de l'assemblage que s'ils sont non conformes (voir SOURCES.md).
+- **Miniatures du catalogue** : générées à l'ouverture par le moteur 3D (≈ 5 s pour 37 solutions sur un
+  portable courant), puis gardées en mémoire pendant la session.
+
+## À valider par l'ingénieur
+
+- Q6 (k_mod 0,6 vs 0,8 dans le guide CODIFAB tiges) et Q11 (k_mod 0,9 neige > 1000 m dans le Manuel).
+- Q4 (facteur 4 de (8.10) dans l'ex. 21) : Lignum suit la norme, taux 0,71 au lieu de 0,74.
+- Q12 : méthode de flambement des vis comprimées (Bejtka & Blass, Manuel tab. IX-15).
+- Q5 : plats de 8 mm avec d = 12 traités par interpolation mince / épaisse (le Manuel les prend épais).

@@ -65,6 +65,11 @@
   check('AN 6.1.7 : k_cr LC classe 2, G/(G+Q) = 0,72 → 0,67', C.kcrAN({ sc: 2, type: 'LC', b: 120, h: 240, gRatio: 0.72 }), 0.67, 1e-9);
   check('Compression oblique (6.16) α = 0 → f_c,0,d', C.fcAlpha(20, 2, 1.5, 0), 20, 1e-9);
   check('Interaction (8.28) : (0,6)² + (0,8)² = 1', C.interaction(60, 100, 80, 100, false).taux, 1, 1e-9);
+  check('Portance contreplaqué (8.20) : pointe d = 4, ρ_k = 500 → 0,11·500·4^−0,3', C.fhPanel(4, { type: 'contreplaque', rhok: 500, t: 18 }, 'pointe').resultat.v, 0.11 * 500 * Math.pow(4, -0.3), 1e-9);
+  check('Portance OSB (8.37) : boulon d = 12, t = 18 → 50·12^−0,6·18^0,2', C.fhPanel(12, { type: 'osb', rhok: 550, t: 18 }, 'boulon').resultat.v, 50 * Math.pow(12, -0.6) * Math.pow(18, 0.2), 1e-9);
+  check('Traversée de tête (8.40b) : f_head = 10, d_h = 14, ρ = 380/350', C.headPullThrough({ fhead_k: 10, dh: 14, rhok: 380, rho_a: 350, n: 1 }).resultat.v, 1960 * Math.pow(380 / 350, 0.8), 1e-9);
+  check('EN 1993-1-8 tab. 3.4 : pression diamétrale d = 16, d₀ = 18, t = 10, e₁ = e₂ = 40, S235 → 2,5·0,741·360·16·10/1,25', C.bearing({ d: 16, d0: 18, t: 10, e1: 40, e2: 40, p1: 60, n1: 2, n2: 1, fu: 360, fub: 400 }).resultat.v, 2.5 * (40 / 54) * 360 * 160 / 1.25, 1e-9);
+  check('EN 1993-1-8 tab. 3.4 : cisaillement boulon d = 16, f_ub = 400, 2 plans', C.pinShear({ d: 16, fub: 400, planes: 2 }).resultat.v, 0.6 * 400 * Math.PI * 64 / 1.25 * 2, 1e-9);
 
   // =======================================================================
   const e17 = await fx('ex17');
@@ -350,6 +355,25 @@
     check('Répartition élastique : M = 1 kN·m sur 4 organes à r = 70,7 mm → F = M/(4r)', d.list[0].f, 1e6 / (4 * Math.hypot(50, 50)), 1e-9);
     const d2 = MD.distribute([{ x: 0, y: 0 }, { x: 100, y: 0 }], { N: 0, V: 1000, M: 0, x0: -100, y0: 0 });
     check('Transport du moment : V = 1 kN à 150 mm du centre de 2 organes → 500 + 150 000·50/5 000 = 2 000 N', d2.list[0].f, 2000, 1e-9);
+  }
+
+  // 12. Export : chaque solution produit une note Synthèse et Détaillée sans valeur non numérique
+  if (window.LignumAsm.report && window.LignumAsm.view) {
+    const RP = window.LignumAsm.report, VW = window.LignumAsm.view;
+    section('12. Note de calcul et vues de chaque solution', 'Synthèse et Détaillé générés avec les valeurs par défaut ; vue 3D, face cotée et coupe présentes ; aucun « NaN » ni « undefined ».');
+    MD.SOLUTIONS.forEach((s) => {
+      const P = MD.defaults(s), cb = MD.defaultCombos(s), g = s.build(P), r = s.run(P, cb, { sc: 1 });
+      const a = { repere: 'T', solution: s, params: P, combos: cb, sc: 1, res: r, img3d: VW.r3d.render(g.scene3d, { W: 200, H: 130, flat: true }).img,
+        plan2d: VW.face(g.plan, r, { W: 520, H: 360 }), coupe: VW.coupe(g.scene3d, { W: 220, H: 360 }), project: 'Test' };
+      const txt = (RP.pages(a, { detail: false }) + RP.pages(a, { detail: true })).replace(/data:image[^"]+/g, '');
+      const ok = /^data:image\/png/.test(a.img3d) && /<svg/.test(a.plan2d) && /<svg/.test(a.coupe) && !/NaN|undefined/.test(txt);
+      check(`${s.id} ${s.titre} : NDC synthèse + détaillé, vues 3D / 2D`, ok ? 1 : 0, 1, 0, true);
+    });
+    // Taux affiché : un espacement respecté au minimum (taux 1,00) ne pilote pas le taux de l'assemblage
+    const sm = RP.summary({ verifs: [{ id: 'x.organes', taux: 0.6, statut: 'ok' }, { id: 'x.espacements', taux: 1, statut: 'ok' }] });
+    check('Synthèse : espacements conformes exclus du taux maximal', sm.taux, 0.6, 1e-9);
+    const sm2 = RP.summary({ verifs: [{ id: 'x.organes', taux: 0.6, statut: 'ok' }, { id: 'x.espacements', taux: 1.2, statut: 'nok' }] });
+    check('Synthèse : espacement non conforme → pilote le taux', sm2.taux, 1.2, 1e-9);
   }
 
   flush();
