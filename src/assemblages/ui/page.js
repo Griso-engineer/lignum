@@ -27,10 +27,22 @@
   let cur = null;          // { itemId?, sol, repere, sc, params, combos }
   let res = null;
 
+  // calculs enregistrés avec la version 1 du registre : identifiants renumérotés, solutions retirées signalées
+  function migrateAll() {
+    const db = A().db(); let changed = false;
+    db.projects.forEach((p) => p.items.forEach((it) => {
+      if (it.module !== 'assemblages' || !it.state || it.state.v >= 2) return;
+      const old = it.state.sol;
+      if (!MD.migrate(it.state)) { it.state.retire = old; it.summary = Object.assign({}, it.summary, { sol: 'Solution ' + old + ' retirée du catalogue', max: null }); }
+      else if (it.summary && it.summary.sol) it.summary.sol = it.summary.sol.replace(old, it.state.sol);
+      changed = true;
+    }));
+    if (changed) A().save();
+  }
   function projectItems(solId) {
     const { p } = A().crumb();
     if (!p) return [];
-    return p.items.filter((it) => it.module === 'assemblages' && (!solId || (it.state && it.state.sol === solId)));
+    return p.items.filter((it) => it.module === 'assemblages' && !(it.state && it.state.retire) && (!solId || (it.state && it.state.sol === solId)));
   }
 
   // ======================================================================
@@ -44,7 +56,7 @@
     app.innerHTML = `<div class="page asm-cat">
       <div class="block-head"><span class="num">03</span><h2>Assemblages</h2><p>Assemblages bois par typologie de nœud — NF EN 1995-1-1 + A1 + A2 et annexe nationale ; note de calcul Synthèse / Détaillé.${p ? ` Projet ouvert : <b style="color:var(--ink)">${esc(p.name)}</b>.` : ' Ouvrez un projet (onglet Projets) pour y ranger vos calculs.'}</p></div>
       <div class="asm-tools">
-        <input type="search" id="asmQ" placeholder="Rechercher une solution (ex. broches, faîtage, CLT…)" value="${esc(filt.q)}">
+        <input type="search" id="asmQ" placeholder="Rechercher une solution (ex. broches, étrier, poteau traversant…)" value="${esc(filt.q)}">
         <div class="chips" id="asmMat"><button class="chip${filt.mat ? '' : ' on'}" data-mat="">Tous matériaux</button>${mats.map((m) => `<button class="chip${filt.mat === m ? ' on' : ''}" data-mat="${esc(m)}">${esc(m)}</button>`).join('')}</div>
         <div class="chips" id="asmOrg"><button class="chip${filt.org ? '' : ' on'}" data-org="">Tous organes</button>${orgs.map(([k, l]) => `<button class="chip${filt.org === k ? ' on' : ''}" data-org="${k}">${l}</button>`).join('')}</div>
         ${p ? `<button class="btn" id="asmNdcProj">NDC des assemblages du projet ↗</button>` : ''}
@@ -102,6 +114,7 @@
       db.projects.forEach((p) => p.items.forEach((it) => { if (it.id === key) found = { p, it }; }));
       if (!found) { app.innerHTML = '<div class="page"><p class="empty">Calcul introuvable.</p></div>'; return; }
       db.current = { projectId: found.p.id, itemId: db.current && db.current.itemId };
+      if (found.it.state && found.it.state.retire) { app.innerHTML = `<div class="page"><p class="empty">Ce calcul utilisait la solution ${esc(found.it.state.retire)}, retirée du catalogue des assemblages. Ses données restent dans le projet (export JSON).</p><p style="text-align:center"><a class="btn" href="#/assemblages">Retour au catalogue</a></p></div>`; return; }
       cur = JSON.parse(JSON.stringify(found.it.state)); cur.itemId = found.it.id;
       const s = MD.solutionById(cur.sol);
       cur.params = Object.assign(MD.defaults(s), cur.params);
@@ -251,7 +264,7 @@
       db.projects.push(p); db.current = { projectId: p.id, itemId: null };
     }
     const sm = RP.summary(res);
-    const state = { sol: cur.sol, repere: cur.repere, sc: cur.sc, params: cur.params, combos: cur.combos };
+    const state = { v: 2, sol: cur.sol, repere: cur.repere, sc: cur.sc, params: cur.params, combos: cur.combos };
     let it = !asCopy && cur.itemId && p.items.find((x) => x.id === cur.itemId);
     if (!it) { it = { id: app.uid(), created: Date.now(), module: 'assemblages' }; p.items.push(it); if (asCopy) state.repere = cur.repere + ' (copie)'; }
     Object.assign(it, { module: 'assemblages', name: state.repere, state: JSON.parse(JSON.stringify(state)), updated: Date.now(),
@@ -282,6 +295,7 @@
   // ---------------------------------------------------------------- route
   window.LignumViews = window.LignumViews || {};
   window.LignumViews.assemblages = function (app, segs) {
+    migrateAll();
     if (segs && segs[0] === 'nouveau' && segs[1]) return openCalc(app, 'nouveau', segs[1]);
     if (segs && segs[0] === 'calcul' && segs[1]) return openCalc(app, 'calcul', segs[1]);
     return renderCatalogue(app);

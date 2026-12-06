@@ -46,11 +46,27 @@ Fonctions : `window.LignumAsm.core` (`src/assemblages/core/*.js`). Tests : `test
 
 ## Solutions du registre (`src/assemblages/model/registre.js`)
 
-Chaque solution A1 à I1 est calculée avec ses valeurs par défaut (section 10), produit sa note Synthèse et
+Chaque solution (groupes A à J, registre v2) est calculée avec ses valeurs par défaut (section 10), produit sa note Synthèse et
 Détaillée, sa vue 3D, sa face cotée et sa coupe sans valeur non numérique (section 12). Rejouées sur un cas de
-référence publié (section 11) : G1 ↔ Manuel ex. 19, G2 ↔ ex. 20, G3 ↔ ex. 15, G4 ↔ ex. 16, F1 ↔ ex. 22,
-E3 ↔ ex. 21, E1 / C5 / C6 ↔ guide CODIFAB assemblages traditionnels.
+référence publié (section 11) : H1 ↔ Manuel ex. 19, H2 ↔ ex. 20, H3 ↔ ex. 15, H4 ↔ ex. 16,
+G3 ↔ ex. 21, G1 / E5 / E6 ↔ guide CODIFAB assemblages traditionnels. L'ex. 22 (faîtage par vis inclinées) reste
+vérifié au niveau du noyau (section 7), la solution correspondante ayant été retirée du catalogue.
 
 Taux affiché d'un assemblage : maximum des vérifications de résistance ; les dispositions constructives
 (espacements, pinces) sont des contrôles de conformité qui ne pilotent le taux que lorsqu'elles ne sont pas
 respectées (section 12).
+
+### Registre v2 (6 décembre 2026)
+
+- Nouveaux groupes **C — poteau traversant, une poutre** et **D — poteau traversant, deux poutres** :
+  plat d'âme traversant broché (8.11), plats extérieurs boulonnés (8.12)/(8.13), étrier et connecteur caché
+  (résistances ETA). Un groupe d'organes dans chaque poutre et un dans le poteau (fil vertical), effort
+  appliqué au nu du poteau (moment V·e repris par chaque groupe) ; deux poutres : N transmis par le plat
+  continu, le poteau reprend V₁ + V₂ et le moment de leur dissymétrie (tests section 12).
+- Retirés : vis inclinées poutre / poteau (ancien B5), rotules (ancien groupe F : faîtage, pied d'arc,
+  clé d'arc), liaisons de panneaux mur–plancher, mur–mur, mur–poutre, mur–béton (anciens H2 à H5).
+- Renumérotation : ancien C → E, D → F, E → G, G → H, H1 → I1, I1 → J1. Les calculs enregistrés sont
+  migrés à l'ouverture du module (`model.migrate`) ; ceux d'une solution retirée sont signalés et conservés.
+- Étrier, connecteur caché et vis croisées (E1 à E3) : porteuse dessinée comme une poutre (section
+  b_s × h_s, dessus arasé). Vis croisées dans le plan de la solive, croisement au nu de la porteuse ;
+  organes noyés dans le bois rendus en transparence.

@@ -29,11 +29,20 @@
     const poly = o.poly || [[o.x0, o.y0], [o.x1, o.y0], [o.x1, o.y1], [o.x0, o.y1]];
     const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
     const xa = Math.min(...xs), xb = Math.max(...xs), ya = Math.min(...ys), yb = Math.max(...ys);
-    return { poly2d: poly, acier: true, box: { x0: xa, x1: xb, y0: o.yc - o.t / 2, y1: o.yc + o.t / 2, z0: ya, z1: yb, col: ACCENT } };
+    return { poly2d: poly, acier: true, cache: !!o.xray, box: { x0: xa, x1: xb, y0: o.yc - o.t / 2, y1: o.yc + o.t / 2, z0: ya, z1: yb, col: ACCENT, xray: !!o.xray } };
   }
   /** Organes : cylindres perpendiculaires au plan (axe y 3D), de y0 à y1. */
   function pins(pts, d, y0, y1, steel) {
     return pts.map((p) => ({ c: [p.x, 0, p.y], r: d / 2, a0: y0, a1: y1, axis: 'y', n: 14, col: steel === false ? '#9a958c' : ACCENT }));
+  }
+  /**
+   * Vis inclinée dans le plan (x, y) : de (x0, y0) à (x1, y1), diamètre d, centrée en yc (épaisseur).
+   * Rendue « en transparence » (visible à travers le bois) en couleur d'accent ; tracée en trait sur la face.
+   */
+  function screw(o) {
+    const dx = o.x1 - o.x0, dy = o.y1 - o.y0, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    return { line: { x0: o.x0, y0: o.y0, x1: o.x1, y1: o.y1, d: o.d },
+      obox: { c: [(o.x0 + o.x1) / 2, o.yc || 0, (o.y0 + o.y1) / 2], u: [ux, 0, uy], v: [0, 1, 0], w: [-uy, 0, ux], hu: L / 2, hv: o.d / 2, hw: o.d / 2, col: ACCENT, xray: true } };
   }
   /** Grille d'organes tournée d'un angle ang (°) autour de (cx, cy). */
   function gridRot(o) {
@@ -47,14 +56,15 @@
   }
   /** Scène 3D et plan 2D à partir des éléments. */
   function scene(parts) {
-    const sc = { boxes: [], prisms: [], oboxes: [] }, plan = { pieces: [], plats: [], organes: [], cotes: [] };
+    const sc = { boxes: [], prisms: [], oboxes: [] }, plan = { pieces: [], plats: [], organes: [], cotes: [], vis: [] };
     (parts.members || []).forEach((m) => { sc.oboxes.push(m.obox); plan.pieces.push({ poly: m.poly2d, nom: m.nom, grain: m.grain, ghost: m.ghost }); });
-    (parts.plates || []).forEach((p) => { sc.boxes.push(p.box); plan.plats.push({ poly: p.poly2d }); });
+    (parts.plates || []).forEach((p) => { sc.boxes.push(p.box); plan.plats.push({ poly: p.poly2d, cache: p.cache }); });
     (parts.pins || []).forEach((p) => sc.prisms.push(p));
+    (parts.screws || []).forEach((s) => { sc.oboxes.push(s.obox); plan.vis.push(s.line); });
     plan.organes = parts.pts || [];
     plan.d = parts.d;
     return { scene3d: sc, plan };
   }
 
-  Object.assign(model, { ACCENT, member, plate, pins, gridRot, calcPiece, scene });
+  Object.assign(model, { ACCENT, member, plate, pins, screw, gridRot, calcPiece, scene });
 })();

@@ -319,37 +319,35 @@
   {
     const run = (id, P, combos, sc) => { const s = MD.solutionById(id); return s.run(Object.assign(MD.defaults(s), P), combos, { sc: sc || 1 }); };
     const find = (r, re) => r.verifs.find((v) => re.test(v.id) || re.test(v.titre));
-    // Ex. 19 → G1
-    const g1 = run('G1', { grade: 'GL28h', b: 190, h: 405, l: 405, debord: 30, d: 11, d1: 7.5, fy: 900, lv: 450, n: 4, lef2: 870 }, [{ nom: 'ELU', duree: 'MT', R: 262.76 }]);
-    check('G1 ↔ ex. 19 : taux sans renfort', find(g1, /compressionTransversale/).taux, 1.14);
-    check('G1 ↔ ex. 19 : taux appui renforcé', find(g1, /appuiRenforce/).taux, 0.99);
-    // Ex. 20 → G2
-    const g2 = run('G2', { grade: 'GL28h', type: 'LC', b: 90, h: 405, hef: 205, x: 110, i: 0, renfort: 'vis', d: 9, d1: 5.9, fu: 1000, lad: 180, n: 2 }, [{ nom: 'ELU', duree: 'MT', V: 18.36 }]);
+    // Ex. 19 → H1
+    const g1 = run('H1', { grade: 'GL28h', b: 190, h: 405, l: 405, debord: 30, d: 11, d1: 7.5, fy: 900, lv: 450, n: 4, lef2: 870 }, [{ nom: 'ELU', duree: 'MT', R: 262.76 }]);
+    check('H1 ↔ ex. 19 : taux sans renfort', find(g1, /compressionTransversale/).taux, 1.14);
+    check('H1 ↔ ex. 19 : taux appui renforcé', find(g1, /appuiRenforce/).taux, 0.99);
+    // Ex. 20 → H2
+    const g2 = run('H2', { grade: 'GL28h', type: 'LC', b: 90, h: 405, hef: 205, x: 110, i: 0, renfort: 'vis', d: 9, d1: 5.9, fu: 1000, lad: 180, n: 2 }, [{ nom: 'ELU', duree: 'MT', V: 18.36 }]);
     // le Manuel prend k_cr = 0,67 ; l'AN 6.1.7 donne k_cr = 1 pour le lamellé-collé en classe 1 → taux × 0,67
-    check('G2 ↔ ex. 20 : taux entaille avec k_cr AN = 1 (Manuel 2,41 avec k_cr = 0,67)', find(g2, /bois\.entaille$/).taux, 2.41 * 0.67);
-    check('G2 ↔ ex. 20 : taux renfort par vis', find(g2, /renfort\.entaille/).taux, 0.45);
-    // Ex. 15 → G3
-    const g3 = run('G3', { grade: 'GL28h', b: 90, h: 495, hd: 145, hro: 175, hru: 175, renfort: 'tiges', d: 10, d1: 58, fu: 400, n: 1 }, [{ nom: 'ELU', duree: 'MT', V: 25.98, M: 15.89 }]);
+    check('H2 ↔ ex. 20 : taux entaille avec k_cr AN = 1 (Manuel 2,41 avec k_cr = 0,67)', find(g2, /bois\.entaille$/).taux, 2.41 * 0.67);
+    check('H2 ↔ ex. 20 : taux renfort par vis', find(g2, /renfort\.entaille/).taux, 0.45);
+    // Ex. 15 → H3
+    const g3 = run('H3', { grade: 'GL28h', b: 90, h: 495, hd: 145, hro: 175, hru: 175, renfort: 'tiges', d: 10, d1: 58, fu: 400, n: 1 }, [{ nom: 'ELU', duree: 'MT', V: 25.98, M: 15.89 }]);
     const h = find(g3, /bois\.reservation/);
-    check('G3 ↔ ex. 15 : F_t,90,d = 6,27 kN', h.sollicitation.v, 6270); check('G3 ↔ ex. 15 : F_t,90,Rd = 4,38 kN', h.resultat.v, 4380); check('G3 ↔ ex. 15 : taux 1,43', h.taux, 1.43);
-    check('G3 ↔ ex. 15 : renfort par tige collée, taux 0,56', find(g3, /renfort\.reservation/).taux, 0.56);
-    // Ex. 16 → G4
-    const g4 = run('G4', { grade: 'GL28h', b: 215, hap: 1600, kp: 0.05, Vap: 0.01 / Math.pow(0.357, 5), kdis: '1.7', renfort: 'tiges', d: 12, As: 84, fu: 600, lad: 400, k1: 0.52, a1: 400, n: 1 }, [{ nom: 'ELU', duree: 'CT', M: 936.07 }]);
-    check('G4 ↔ ex. 16 : σ_t,90,d = 0,51 MPa', find(g4, /bois\.apex/).sollicitation.v, 0.51); check('G4 ↔ ex. 16 : taux 2,33', find(g4, /bois\.apex/).taux, 2.33);
-    check('G4 ↔ ex. 16 : effort par tige 21,94 kN', find(g4, /renfort\.apex/).sollicitation.v, 21939); check('G4 ↔ ex. 16 : taux renfort 0,91', find(g4, /renfort\.apex/).taux, 0.91);
-    // Ex. 22 → F1
-    const f1 = run('F1', { grade: 'GL28h', d: 9, d1: 5.9, fu: 1000, lef: 270, alpha: 68.6, gamma: 45, n: 2, nRangs: 2, a1: 65, a2: 60 }, [{ nom: 'ELU', duree: 'CT', V: 23.7 }]);
-    check('F1 ↔ ex. 22 : taux vis à 68,6°', find(f1, /vis\.groupe/).taux, 0.46);
-    // Ex. 21 → E3 (diagonale, plats épais comme le Manuel) : Lignum avec le facteur 4 de (8.10)
-    const e3 = run('E3', { grade: 'GL28h', b: 355, h: 300, d: 12, fu: 490, organe: 'broche', n1: 5, n2: 3, p1: 100, p2: 60, alpha: 45, tp: 8, nPlats: 4, t1: 45, plaque: 'epaisse' }, [{ nom: 'ELU', duree: 'CT', F: 566.4 }]);
-    check('E3 ↔ ex. 21 (diagonale) : taux des broches, valeur Lignum (Manuel 0,74 avec l\'erreur Q4)', find(e3, /assemblage\.organes/).taux, 0.7127, 0.002);
-    // CODIFAB traditionnels → E1, C5, C6
-    const e1 = run('E1', { grade: 'C24', type: 'massif', alpha: 35, barb: 100, harb: 200, bent: 160, hent: 160, htal: 40, ltal: 200, kc90: 1.5 }, [{ nom: 'ELU', duree: 'P', F: 15 }], 2);
-    checkPct('E1 ↔ CODIFAB embrèvement : taux talon 82 %', e1.verifs[0].taux, 0.82); checkPct('E1 : taux about 41 %', e1.verifs[1].taux, 0.41);
-    const c5 = run('C5', { grade: 'C24', bsol: 75, hsol: 225, hten: 150, lten: 50, bpor: 75, hpor: 225, hsous: 75, kc90: 1.5 }, [{ nom: 'ELU', duree: 'MT', V: 4.5 }]);
-    checkPct('C5 ↔ CODIFAB tenon-mortaise : taux tenon 70 %', c5.verifs[0].taux, 0.70);
-    const c6 = run('C6', { grade: 'C24', bsol: 80, hsol: 160, hten: 110, lten: 30, btenHaut: 80, btenBas: 70, bpor: 100, hpor: 180, hsous: 70, kc90: 1.5 }, [{ nom: 'ELU', duree: 'MT', V: 3 }]);
-    checkPct("C6 ↔ CODIFAB queue d'aronde : taux tenon 73 %", c6.verifs[0].taux, 0.73);
+    check('H3 ↔ ex. 15 : F_t,90,d = 6,27 kN', h.sollicitation.v, 6270); check('H3 ↔ ex. 15 : F_t,90,Rd = 4,38 kN', h.resultat.v, 4380); check('H3 ↔ ex. 15 : taux 1,43', h.taux, 1.43);
+    check('H3 ↔ ex. 15 : renfort par tige collée, taux 0,56', find(g3, /renfort\.reservation/).taux, 0.56);
+    // Ex. 16 → H4
+    const g4 = run('H4', { grade: 'GL28h', b: 215, hap: 1600, kp: 0.05, Vap: 0.01 / Math.pow(0.357, 5), kdis: '1.7', renfort: 'tiges', d: 12, As: 84, fu: 600, lad: 400, k1: 0.52, a1: 400, n: 1 }, [{ nom: 'ELU', duree: 'CT', M: 936.07 }]);
+    check('H4 ↔ ex. 16 : σ_t,90,d = 0,51 MPa', find(g4, /bois\.apex/).sollicitation.v, 0.51); check('H4 ↔ ex. 16 : taux 2,33', find(g4, /bois\.apex/).taux, 2.33);
+    check('H4 ↔ ex. 16 : effort par tige 21,94 kN', find(g4, /renfort\.apex/).sollicitation.v, 21939); check('H4 ↔ ex. 16 : taux renfort 0,91', find(g4, /renfort\.apex/).taux, 0.91);
+    // Ex. 22 (faîtage par vis inclinées) : solution retirée du catalogue, l'exemple reste vérifié au niveau du noyau (section 7)
+    // Ex. 21 → G3 (diagonale, plats épais comme le Manuel) : Lignum avec le facteur 4 de (8.10)
+    const e3 = run('G3', { grade: 'GL28h', b: 355, h: 300, d: 12, fu: 490, organe: 'broche', n1: 5, n2: 3, p1: 100, p2: 60, alpha: 45, tp: 8, nPlats: 4, t1: 45, plaque: 'epaisse' }, [{ nom: 'ELU', duree: 'CT', F: 566.4 }]);
+    check('G3 ↔ ex. 21 (diagonale) : taux des broches, valeur Lignum (Manuel 0,74 avec l\'erreur Q4)', find(e3, /assemblage\.organes/).taux, 0.7127, 0.002);
+    // CODIFAB traditionnels → G1, E5, E6
+    const e1 = run('G1', { grade: 'C24', type: 'massif', alpha: 35, barb: 100, harb: 200, bent: 160, hent: 160, htal: 40, ltal: 200, kc90: 1.5 }, [{ nom: 'ELU', duree: 'P', F: 15 }], 2);
+    checkPct('G1 ↔ CODIFAB embrèvement : taux talon 82 %', e1.verifs[0].taux, 0.82); checkPct('G1 : taux about 41 %', e1.verifs[1].taux, 0.41);
+    const c5 = run('E5', { grade: 'C24', bsol: 75, hsol: 225, hten: 150, lten: 50, bpor: 75, hpor: 225, hsous: 75, kc90: 1.5 }, [{ nom: 'ELU', duree: 'MT', V: 4.5 }]);
+    checkPct('E5 ↔ CODIFAB tenon-mortaise : taux tenon 70 %', c5.verifs[0].taux, 0.70);
+    const c6 = run('E6', { grade: 'C24', bsol: 80, hsol: 160, hten: 110, lten: 30, btenHaut: 80, btenBas: 70, bpor: 100, hpor: 180, hsous: 70, kc90: 1.5 }, [{ nom: 'ELU', duree: 'MT', V: 3 }]);
+    checkPct("E6 ↔ CODIFAB queue d'aronde : taux tenon 73 %", c6.verifs[0].taux, 0.73);
     // Répartition des efforts : moment pur sur 4 organes en carré → F = M·r/Σr²
     const d = MD.distribute([{ x: -50, y: -50 }, { x: 50, y: -50 }, { x: 50, y: 50 }, { x: -50, y: 50 }], { N: 0, V: 0, M: 1e6 });
     check('Répartition élastique : M = 1 kN·m sur 4 organes à r = 70,7 mm → F = M/(4r)', d.list[0].f, 1e6 / (4 * Math.hypot(50, 50)), 1e-9);
@@ -374,6 +372,23 @@
     check('Synthèse : espacements conformes exclus du taux maximal', sm.taux, 0.6, 1e-9);
     const sm2 = RP.summary({ verifs: [{ id: 'x.organes', taux: 0.6, statut: 'ok' }, { id: 'x.espacements', taux: 1.2, statut: 'nok' }] });
     check('Synthèse : espacement non conforme → pilote le taux', sm2.taux, 1.2, 1e-9);
+    // Registre v2 : calculs enregistrés en v1 renumérotés, solutions retirées signalées
+    const st1 = { sol: 'C5' }, st2 = { sol: 'F2' }, st3 = { sol: 'A2' };
+    check('Migration v1 → v2 : C5 (tenon-mortaise) → E5', MD.migrate(st1) && st1.sol === 'E5' ? 1 : 0, 1, 0, true);
+    check('Migration v1 → v2 : F2 (pied d\'arc) retiré', !MD.migrate(st2) && st2.sol === null ? 1 : 0, 1, 0, true);
+    check('Migration v1 → v2 : A2 inchangé', MD.migrate(st3) && st3.sol === 'A2' ? 1 : 0, 1, 0, true);
+    check('Registre v2 : B5, F, H2–H5 retirés ; groupes C et D (poteau traversant) présents', ['B5', 'F4', 'I2'].every((id) => !MD.solutionById(id)) && ['C1', 'C4', 'D1', 'D4'].every((id) => MD.solutionById(id)) ? 1 : 0, 1, 0, true);
+    // Vis croisées : chaque paire se croise au nu de la porteuse et pénètre dedans
+    const e3 = MD.solutionById('E3'), ge3 = e3.build(MD.defaults(e3)).plan;
+    const crossOk = ge3.vis.length === 2 * MD.defaults(e3).n && ge3.vis.every((l) => l.x1 < 0 && l.x0 > 0 && Math.abs(l.y0 + (l.y1 - l.y0) * (0 - l.x0) / (l.x1 - l.x0)) < 1e-6);
+    check('E3 vis croisées : 2 vis par paire, croisement à mi-hauteur au nu de la porteuse, pointe dans la porteuse', crossOk ? 1 : 0, 1, 0, true);
+    // Poteau traversant, une poutre : le groupe du poteau reprend V au nu (moment V·h_c/2)
+    const c1 = MD.solutionById('C1'), Pc1 = MD.defaults(c1);
+    const rc1 = c1.run(Pc1, [{ nom: 'ELU', duree: 'MT', V: 30, N: 0 }], { sc: 1 });
+    const colOrg = rc1.organes.filter((o) => Math.abs(o.x) < +Pc1.hc / 2);
+    check('C1 : 6 broches côté poteau chargées', colOrg.length, (+Pc1.n1c) * (+Pc1.n2c), 0, true);
+    const dc = MD.distribute(MD.gridRot({ n1: +Pc1.n1c, n2: +Pc1.n2c, p1: +Pc1.p1c, p2: +Pc1.p2c, cx: 0, cy: 0, ang: 90 }), { N: 0, V: -30000, x0: +Pc1.hc / 2, y0: 0 });
+    check('C1 : effort maximal d\'une broche du poteau = répartition élastique de V au nu', Math.max(...colOrg.map((o) => o.F)), Math.max(...dc.list.map((q) => q.f)), 1e-9);
   }
 
   flush();

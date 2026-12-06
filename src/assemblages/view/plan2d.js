@@ -26,8 +26,9 @@
     plan.pieces.forEach((p) => all.push(...p.poly));
     plan.plats.forEach((p) => all.push(...p.poly));
     plan.organes.forEach((o) => all.push([o.x, o.y]));
+    (plan.vis || []).forEach((l) => all.push([l.x0, l.y0], [l.x1, l.y1]));
     // cadrage resserré autour des organes et plats si les pièces sont très longues
-    const focus = plan.organes.length ? plan.organes.map((o) => [o.x, o.y]).concat(...plan.plats.map((p) => p.poly)) : all;
+    const focus = plan.organes.length || (plan.vis || []).length ? plan.organes.map((o) => [o.x, o.y]).concat(...plan.plats.map((p) => p.poly), ...(plan.vis || []).map((l) => [[l.x0, l.y0], [l.x1, l.y1]])) : all;
     let bb = bbox(focus.length ? focus : all);
     const m = Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0, 200) * 0.45 + 60;
     bb = { x0: bb.x0 - m, x1: bb.x1 + m, y0: bb.y0 - m, y1: bb.y1 + m };
@@ -40,7 +41,8 @@
     plan.pieces.forEach((p) => {
       s += `<polygon points="${P(p.poly)}" fill="${p.ghost ? '#f4f4f2' : '#EDEDED'}" stroke="${INK}" stroke-width="1.1"${p.ghost ? ' stroke-dasharray="5 3"' : ''}/>`;
     });
-    plan.plats.forEach((p) => { s += `<polygon points="${P(p.poly)}" fill="${ACC}" fill-opacity=".16" stroke="${ACC}" stroke-width="1.2"/>`; });
+    plan.plats.forEach((p) => { s += `<polygon points="${P(p.poly)}" fill="${ACC}" fill-opacity="${p.cache ? '.08' : '.16'}" stroke="${ACC}" stroke-width="1.2"${p.cache ? ' stroke-dasharray="5 3"' : ''}/>`; });
+    (plan.vis || []).forEach((l) => { s += `<line x1="${X(l.x0).toFixed(1)}" y1="${Y(l.y0).toFixed(1)}" x2="${X(l.x1).toFixed(1)}" y2="${Y(l.y1).toFixed(1)}" stroke="${ACC}" stroke-width="${Math.max(2, l.d * k).toFixed(1)}" stroke-linecap="round"/>`; });
     // organes
     const byXY = {};
     (res && res.organes || []).forEach((o) => { byXY[o.x.toFixed(1) + '/' + o.y.toFixed(1)] = o; });
@@ -79,7 +81,7 @@
   function coupe(scene3d, opts = {}) {
     const W = opts.W || 300, H = opts.H || 380, pad = 26;
     const items = [];
-    (scene3d.oboxes || []).forEach((b) => {
+    (scene3d.oboxes || []).filter((b) => !b.xray).forEach((b) => {
       const zr = Math.abs(b.u[2]) * b.hu + Math.abs(b.w[2]) * b.hw;
       items.push({ y0: b.c[1] - b.hv, y1: b.c[1] + b.hv, z0: b.c[2] - Math.min(zr, 900), z1: b.c[2] + Math.min(zr, 900), steel: false });
     });

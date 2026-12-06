@@ -12,7 +12,7 @@
   function oboxFaces(b) {
     const { c, u, v, w, hu, hv, hw } = b;
     const P = (su, sv, sw) => [0, 1, 2].map((k) => c[k] + su * hu * u[k] + sv * hv * v[k] + sw * hw * w[k]);
-    const F = (pts, n) => ({ v: pts, n, col: b.col, id: b.id, mat: b.mat });
+    const F = (pts, n) => ({ v: pts, n, col: b.col, id: b.id, mat: b.mat, xray: b.xray });
     const neg = (a) => a.map((x) => -x);
     return [
       F([P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], w), F([P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1)], neg(w)),
@@ -41,7 +41,7 @@
       { v: [P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0)], n: [0, 1, 0] },
       { v: [P(x0, y0, z0), P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0)], n: [-1, 0, 0] },
       { v: [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)], n: [1, 0, 0] }
-    ].map((f) => Object.assign(f, { col: b.col, id: b.id }));
+    ].map((f) => Object.assign(f, { col: b.col, id: b.id, xray: b.xray }));
   }
   // prisme à base polygonale régulière (n côtés) : axe 'x' | 'y' | 'z', centre c, rayon r, de a0 à a1 le long de l'axe
   function prismFaces(p) {
@@ -111,7 +111,8 @@
     };
     opts.bias = opts.bias == null ? 0.8 / k * 1 + 0.6 : opts.bias;
     const vis = [];
-    faces.forEach((f) => {
+    // pièces « en transparence » (organes noyés dans le bois : vis croisées…) : dessinées après, par-dessus le bois
+    const drawFaces = (list) => list.forEach((f) => {
       const dot = f.n[0] * cam.away[0] + f.n[1] * cam.away[1] + f.n[2] * cam.away[2];
       if (dot >= -1e-9) return;                                 // face tournée vers l'arrière
       let col;
@@ -130,7 +131,10 @@
       if (!f.smooth) vis.push(P);
     });
     const ec = hex(opts.edgeCol || '#111110');
+    drawFaces(faces.filter((f) => !f.xray));
     vis.forEach((P) => { for (let i = 0; i < P.length; i++) line(P[i], P[(i + 1) % P.length], ec); });
+    const xr = faces.filter((f) => f.xray);
+    if (xr.length) { zb.fill(Infinity); drawFaces(xr); }   // sans arêtes : trait d'accent plein
     ctx.putImageData(img, 0, 0);
     return { img: cv.toDataURL('image/png'), proj, W, H, k, cam };
   }
