@@ -372,6 +372,11 @@
     check('Synthèse : espacements conformes exclus du taux maximal', sm.taux, 0.6, 1e-9);
     const sm2 = RP.summary({ verifs: [{ id: 'x.organes', taux: 0.6, statut: 'ok' }, { id: 'x.espacements', taux: 1.2, statut: 'nok' }] });
     check('Synthèse : espacement non conforme → pilote le taux', sm2.taux, 1.2, 1e-9);
+    // Vignettes du catalogue (style catalogue) : une image par solution, avec au moins une flèche d'effort
+    const vg = VW._vignette;
+    const sansFleche = MD.SOLUTIONS.filter((s) => { const P = MD.defaults(s), g = s.build(P); const sc = { oboxes: g.scene3d.oboxes.map((b) => Object.assign({}, b)), boxes: g.scene3d.boxes, prisms: [] }; return !vg.sollicitations(s, P, sc).arrows.length; }).map((s) => s.id);
+    check('Vignettes : flèche d\'effort sur chaque solution' + (sansFleche.length ? ' (manque : ' + sansFleche.join(', ') + ')' : ''), sansFleche.length, 0, 0, true);
+    check('Vignettes : une image PNG par solution', MD.SOLUTIONS.filter((s) => /^data:image\/png/.test(VW.vignette(s))).length, MD.SOLUTIONS.length, 0, true);
     // Registre v2 : calculs enregistrés en v1 renumérotés, solutions retirées signalées
     const st1 = { sol: 'C5' }, st2 = { sol: 'F2' }, st3 = { sol: 'A2' };
     check('Migration v1 → v2 : C5 (tenon-mortaise) → E5', MD.migrate(st1) && st1.sol === 'E5' ? 1 : 0, 1, 0, true);

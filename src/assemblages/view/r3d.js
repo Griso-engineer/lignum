@@ -12,12 +12,12 @@
   function oboxFaces(b) {
     const { c, u, v, w, hu, hv, hw } = b;
     const P = (su, sv, sw) => [0, 1, 2].map((k) => c[k] + su * hu * u[k] + sv * hv * v[k] + sw * hw * w[k]);
-    const F = (pts, n) => ({ v: pts, n, col: b.col, id: b.id, mat: b.mat, xray: b.xray });
+    const F = (pts, n, ax) => ({ v: pts, n, ax, box: b, col: b.col, id: b.id, mat: b.mat, xray: b.xray });
     const neg = (a) => a.map((x) => -x);
     return [
-      F([P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], w), F([P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1)], neg(w)),
-      F([P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1)], neg(v)), F([P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)], v),
-      F([P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1)], neg(u)), F([P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1)], u)
+      F([P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], w, 'w'), F([P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), P(1, -1, -1)], neg(w), 'w'),
+      F([P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1)], neg(v), 'v'), F([P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1)], v, 'v'),
+      F([P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1)], neg(u), 'u'), F([P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), P(1, -1, 1)], u, 'u')
     ];
   }
   function camera(az = -32, el = 24) {
@@ -56,7 +56,57 @@
       const nn = axis === 'z' ? [u, w, 0] : axis === 'y' ? [u, 0, w] : [0, u, w];
       faces.push({ v: [A[i], A[j], B[j], B[i]], n: nn, smooth: n > 12 });
     }
-    return faces.map((f) => Object.assign(f, { col: p.col, id: p.id }));
+    return faces.map((f) => Object.assign(f, { col: p.col, id: p.id, pin: true, xray: p.xray }));
+  }
+
+  // ---------- style « catalogue » (vignettes) ----------
+  // Bois en aplats chauds à trois tons (dessus clair, face moyenne, côté foncé), contours fins bruns ;
+  // matière lisible : lamelles (lamellé-collé), plis en tranche (CLT, LVL), fil discret (massif).
+  // Acier gris métal, organes gris foncé, appuis gris neutre.
+  const PAL = {
+    bois: { top: [242, 224, 190], face: [226, 193, 146], side: [200, 160, 110], edge: [146, 108, 66] },
+    acier: { top: [218, 222, 226], face: [178, 184, 190], side: [146, 153, 160], edge: [92, 99, 106] },
+    organe: { top: [150, 157, 164], face: [116, 123, 130], side: [92, 99, 106], edge: [58, 64, 70] },
+    appui: { top: [220, 220, 217], face: [192, 192, 188], side: [166, 166, 162], edge: [124, 124, 120] }
+  };
+  const frac = (x) => x - Math.floor(x);
+  const mul = (c, m) => [Math.round(c[0] * m), Math.round(c[1] * m), Math.round(c[2] * m)];
+  function catShade(f, cam, k) {
+    const kind = f.pin || f.col === 'organe' ? 'organe' : f.col === 'appui' ? 'appui' : (f.col === 'bois' || !f.col) ? 'bois' : 'acier';
+    const pal = PAL[kind], n = f.n;
+    // ton selon l'orientation : dessus / face vue de front / côté
+    const vx = -cam.away[0], vy = -cam.away[1], vh = Math.hypot(vx, vy) || 1;
+    const hn = Math.hypot(n[0], n[1]) || 1;
+    const tone = n[2] > 0.55 ? 'top' : (n[0] * vx + n[1] * vy) / (vh * hn) > 0.7 ? 'face' : 'side';
+    const base = pal[tone];
+    if (kind !== 'bois' || !f.box || f.xray) return { col: base, edge: pal.edge };
+    const b = f.box, mat = b.mat || 'massif', tl = 1.05 / k;            // trait ≈ 1 px de la vignette
+    const { c, u, v, w, hu, hv, hw } = b;
+    const loc = (p) => { const r = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]; return [r[0] * u[0] + r[1] * u[1] + r[2] * u[2], r[0] * v[0] + r[1] * v[1] + r[2] * v[2], r[0] * w[0] + r[1] * w[1] + r[2] * w[2]]; };
+    const line = (q, s, m) => (frac(q / s) < tl / s ? m : 1);
+    let fn;
+    if (f.ax === 'w') {
+      // grandes faces (fil apparent) : fil discret, légèrement ondulé, le long de la pièce
+      fn = (p) => { const [pu, pv] = loc(p); return mul(base, line(pv + 5 * Math.sin(pu / 160 + pv * 0.04), 24, 0.94)); };
+    } else if (mat === 'GL') {
+      const lam = 40;
+      fn = (p) => { const pw = loc(p)[2] + hw; return mul(base, line(pw, lam, 0.84)); };
+    } else if (mat === 'CLT' || mat === 'LVL') {
+      const np = mat === 'CLT' ? Math.max(3, Math.round(2 * hw / 32) | 1) : Math.max(5, Math.round(2 * hw / Math.max(8, 3 / k)) | 1);
+      const ep = 2 * hw / np, cross = (i) => (mat === 'CLT' ? i % 2 === 1 : i === (np - 1) / 2);
+      fn = (p) => {
+        const pw = loc(p)[2] + hw, i = Math.min(np - 1, Math.floor(pw / ep));
+        // pli transversal : bois de bout sur les rives longitudinales, de fil sur les abouts (et inversement)
+        const endGrain = (f.ax === 'v') === cross(i);
+        return mul(base, (endGrain ? 0.9 : 1) * line(pw, ep, 0.8));
+      };
+    } else if (f.ax === 'v') {
+      fn = (p) => { const [pu, , pw] = loc(p); return mul(base, line(pw + 8 * Math.sin(pu / 200 + pw * 0.02), 22, 0.93)); };
+    } else {
+      // bois massif en bout : cernes
+      fn = (p) => { const [, pv, pw] = loc(p); return mul(base, line(Math.hypot(pv - 0.25 * hv, pw + 1.4 * hw), 13, 0.92)); };
+    }
+    return { col: fn, edge: pal.edge };
   }
 
   // ---------- rendu ----------
@@ -81,11 +131,13 @@
     const img = ctx.createImageData(cw, ch), px = img.data;
     const zb = new Float32Array(cw * ch).fill(Infinity);
     const edgeW = opts.edge == null ? 1.1 * SS : opts.edge * SS;
+    // col : couleur [r, g, b] ou fonction du point 3D (textures du style catalogue)
     const tri = (a, b, c, col) => {
       const minx = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))), maxx = Math.min(cw - 1, Math.ceil(Math.max(a.x, b.x, c.x)));
       const miny = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y))), maxy = Math.min(ch - 1, Math.ceil(Math.max(a.y, b.y, c.y)));
       const den = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
       if (Math.abs(den) < 1e-9) return;
+      const fn = typeof col === 'function';
       for (let y = miny; y <= maxy; y++) {
         for (let x = minx; x <= maxx; x++) {
           const X = x + 0.5, Y = y + 0.5;
@@ -94,7 +146,11 @@
           const l3 = 1 - l1 - l2;
           if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
           const d = l1 * a.d + l2 * b.d + l3 * c.d, i = y * cw + x;
-          if (d < zb[i]) { zb[i] = d; const o = i * 4; px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2]; px[o + 3] = 255; }
+          if (d < zb[i]) {
+            zb[i] = d; const o = i * 4;
+            const cc = fn ? col([0, 1, 2].map((k) => l1 * a.q[k] + l2 * b.q[k] + l3 * c.q[k])) : col;
+            px[o] = cc[0]; px[o + 1] = cc[1]; px[o + 2] = cc[2]; px[o + 3] = 255;
+          }
         }
       }
     };
@@ -115,8 +171,9 @@
     const drawFaces = (list) => list.forEach((f) => {
       const dot = f.n[0] * cam.away[0] + f.n[1] * cam.away[1] + f.n[2] * cam.away[2];
       if (dot >= -1e-9) return;                                 // face tournée vers l'arrière
-      let col;
-      if (opts.flat) {
+      let col, ecol = null;
+      if (opts.style === 'catalogue') { const s = catShade(f, cam, k); col = s.col; ecol = s.edge; }
+      else if (opts.flat) {
         // deux tons : bois clair au-dessus, plus soutenu sur les côtés ; acier : accent plein (léger assombrissement latéral)
         const up = f.n[2] > 0.5;
         if (f.col === 'bois' || !f.col) col = hex(up ? '#EDEDED' : '#D6D6D6');
@@ -126,16 +183,27 @@
         const base = hex(f.col === 'bois' ? '#E6D3B3' : f.col), sh = 0.62 + 0.45 * lam;
         col = base.map((c) => Math.min(255, Math.round(c * sh)));
       }
-      const P = f.v.map((q) => { const p = proj(q[0], q[1], q[2]); return { x: p.x * SS, y: p.y * SS, d: p.d }; });
+      const P = f.v.map((q) => { const p = proj(q[0], q[1], q[2]); return { x: p.x * SS, y: p.y * SS, d: p.d, q }; });
       for (let i = 1; i < P.length - 1; i++) tri(P[0], P[i], P[i + 1], col);
-      if (!f.smooth) vis.push(P);
+      if (!f.smooth) { P.ec = ecol; vis.push(P); }
     });
     const ec = hex(opts.edgeCol || '#111110');
+    const edges = () => vis.forEach((P) => { for (let i = 0; i < P.length; i++) line(P[i], P[(i + 1) % P.length], P.ec || ec); });
     drawFaces(faces.filter((f) => !f.xray));
-    vis.forEach((P) => { for (let i = 0; i < P.length; i++) line(P[i], P[(i + 1) % P.length], ec); });
+    edges();
     const xr = faces.filter((f) => f.xray);
-    if (xr.length) { zb.fill(Infinity); drawFaces(xr); }   // sans arêtes : trait d'accent plein
+    if (xr.length) { zb.fill(Infinity); vis.length = 0; drawFaces(xr); if (opts.style === 'catalogue') edges(); }   // style courant : sans arêtes, trait d'accent plein
     ctx.putImageData(img, 0, 0);
+    // flèches d'effort (style catalogue) : segments 3D projetés, pointe pleine
+    (opts.arrows || []).forEach((a) => {
+      const p0 = proj(...a.from), p1 = proj(...a.to);
+      const x0 = p0.x * SS, y0 = p0.y * SS, x1 = p1.x * SS, y1 = p1.y * SS, L = Math.hypot(x1 - x0, y1 - y0);
+      if (L < 1) return;
+      const ux = (x1 - x0) / L, uy = (y1 - y0) / L, hl = Math.min(9 * SS, L * 0.45), hw = 4.2 * SS;
+      ctx.strokeStyle = ctx.fillStyle = a.col || '#FE7C2B'; ctx.lineWidth = 2.1 * SS; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - ux * hl * 0.9, y1 - uy * hl * 0.9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - ux * hl - uy * hw, y1 - uy * hl + ux * hw); ctx.lineTo(x1 - ux * hl + uy * hw, y1 - uy * hl - ux * hw); ctx.closePath(); ctx.fill();
+    });
     return { img: cv.toDataURL('image/png'), proj, W, H, k, cam };
   }
 

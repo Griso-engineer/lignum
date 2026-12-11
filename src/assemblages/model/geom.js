@@ -21,7 +21,7 @@
     const cx = o.x0 + ux * o.L / 2, cy = o.y0 + uy * o.L / 2;
     return {
       nom: o.nom, poly2d: poly, grain: o.ang || 0, h: o.h, b: o.b,
-      obox: { c: [cx, o.yc || 0, cy], u: [ux, 0, uy], v: [0, 1, 0], w: [nx, 0, ny], hu: o.L / 2, hv: o.b / 2, hw: hh, col: o.col || 'bois' }
+      obox: { c: [cx, o.yc || 0, cy], u: [ux, 0, uy], v: [0, 1, 0], w: [nx, 0, ny], hu: o.L / 2, hv: o.b / 2, hw: hh, col: o.col || 'bois', nom: o.nom }
     };
   }
   /** Plat d'acier dans le plan, rectangle (x0..x1, y0..y1) ou polygone, épaisseur t centrée en yc. */

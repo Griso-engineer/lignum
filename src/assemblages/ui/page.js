@@ -16,8 +16,7 @@
   function thumb(s) {
     if (thumbs[s.id]) return thumbs[s.id];
     try {
-      const g = s.build(MD.defaults(s));
-      const img = VW.r3d.render(g.scene3d, { W: 260, H: 170, ss: 2, pad: 12, top: 8, flat: true, az: -35, el: 28, edge: 0.9 }).img;
+      const img = VW.vignette(s);      // style catalogue (view/vignette.js)
       thumbs[s.id] = img;
     } catch (e) { thumbs[s.id] = ''; }
     return thumbs[s.id];

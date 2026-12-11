@@ -348,7 +348,7 @@ details.fold > summary::-webkit-details-marker { display: none; }
 .asm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; padding: 4px 0 18px; }
 .asm-tile { border: 1px solid var(--rule); background: var(--paper); display: flex; flex-direction: column; }
 .asm-tile:hover { border-color: var(--ink); }
-.asm-thumb { aspect-ratio: 26 / 17; background: #fff; border-bottom: 1px solid var(--rule); display: flex; align-items: center; justify-content: center; }
+.asm-thumb { aspect-ratio: 26 / 17; background: var(--paper); border-bottom: 1px solid var(--rule); display: flex; align-items: center; justify-content: center; }
 .asm-thumb img { width: 100%; height: auto; display: block; }
 .asm-tile-b { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .asm-tile-b h3 { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }
