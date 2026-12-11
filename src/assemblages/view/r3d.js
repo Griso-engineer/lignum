@@ -81,7 +81,7 @@
     const base = pal[tone];
     if (kind !== 'bois' || !f.box || f.xray) return { col: base, edge: pal.edge };
     const b = f.box, mat = b.mat || 'massif', tl = 1.05 / k;            // trait ≈ 1 px de la vignette
-    const { c, u, v, w, hu, hv, hw } = b;
+    const { u, v, w, hu, hv } = b, c = b.ref || b.c, hw = b.refHw || b.hw;   // repère commun aux pièces d'une même poutre
     const loc = (p) => { const r = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]; return [r[0] * u[0] + r[1] * u[1] + r[2] * u[2], r[0] * v[0] + r[1] * v[1] + r[2] * v[2], r[0] * w[0] + r[1] * w[1] + r[2] * w[2]]; };
     const line = (q, s, m) => (frac(q / s) < tl / s ? m : 1);
     let fn;
@@ -90,7 +90,7 @@
       fn = (p) => { const [pu, pv] = loc(p); return mul(base, line(pv + 5 * Math.sin(pu / 160 + pv * 0.04), 24, 0.94)); };
     } else if (mat === 'GL') {
       const lam = 40;
-      fn = (p) => { const pw = loc(p)[2] + hw; return mul(base, line(pw, lam, 0.84)); };
+      fn = (p) => { const pw = hw - loc(p)[2]; return mul(base, line(pw, lam, 0.84)); };   // lamelles comptées depuis le dessus
     } else if (mat === 'CLT' || mat === 'LVL') {
       const np = mat === 'CLT' ? Math.max(3, Math.round(2 * hw / 32) | 1) : Math.max(5, Math.round(2 * hw / Math.max(8, 3 / k)) | 1);
       const ep = 2 * hw / np, cross = (i) => (mat === 'CLT' ? i % 2 === 1 : i === (np - 1) / 2);
@@ -185,10 +185,58 @@
       }
       const P = f.v.map((q) => { const p = proj(q[0], q[1], q[2]); return { x: p.x * SS, y: p.y * SS, d: p.d, q }; });
       for (let i = 1; i < P.length - 1; i++) tri(P[0], P[i], P[i + 1], col);
-      if (!f.smooth) { P.ec = ecol; vis.push(P); }
+      if (!f.smooth) { P.ec = ecol; P.f = f; vis.push(P); }
     });
     const ec = hex(opts.edgeCol || '#111110');
-    const edges = () => vis.forEach((P) => { for (let i = 0; i < P.length; i++) line(P[i], P[(i + 1) % P.length], P.ec || ec); });
+    // Style catalogue : une poutre décrite par plusieurs pièces (entaille, réservation) se lit d'un seul tenant —
+    // on n'y trace pas les tronçons d'arête communs à deux faces de bois coplanaires et de même orientation.
+    const SUB = 24;
+    const sub3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const inFace = (g, p) => {
+      const o = g.v[0], dn = g.n[0] * (p[0] - o[0]) + g.n[1] * (p[1] - o[1]) + g.n[2] * (p[2] - o[2]);
+      if (Math.abs(dn) > 0.5) return false;
+      let pos = 0, neg = 0;
+      for (let i = 0; i < g.v.length; i++) {
+        const a = g.v[i], b = g.v[(i + 1) % g.v.length], e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], r = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+        const cx = e[1] * r[2] - e[2] * r[1], cy = e[2] * r[0] - e[0] * r[2], cz = e[0] * r[1] - e[1] * r[0];
+        const s = cx * g.n[0] + cy * g.n[1] + cz * g.n[2];
+        if (s > 1e-6) pos++; else if (s < -1e-6) neg++;
+      }
+      return !(pos && neg);   // même côté de toutes les arêtes, quel que soit le sens de parcours
+    };
+    const merged = (f, a, b, cen, others, opp) => {
+      // point juste au-delà du milieu du tronçon, hors de la face : dans une face voisine coplanaire ?
+      const m = sub3(a, b, 0.5), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], dl = Math.hypot(...d) || 1;
+      const r = [m[0] - cen[0], m[1] - cen[1], m[2] - cen[2]], pr = (r[0] * d[0] + r[1] * d[1] + r[2] * d[2]) / (dl * dl);
+      const t = [r[0] - pr * d[0], r[1] - pr * d[1], r[2] - pr * d[2]], tl = Math.hypot(...t) || 1;
+      const q = [m[0] + t[0] / tl * 1.5, m[1] + t[1] / tl * 1.5, m[2] + t[2] / tl * 1.5];
+      if (others.some((g) => g !== f && g.box.bloc != null && g.box.bloc === f.box.bloc && g.n[0] * f.n[0] + g.n[1] * f.n[1] + g.n[2] * f.n[2] > 0.999 && inFace(g, q))) return true;
+      // tronçon d'une face plaquée contre une autre pièce (point juste à l'intérieur couvert par une face opposée)
+      const qi = [m[0] - t[0] / tl * 1.5, m[1] - t[1] / tl * 1.5, m[2] - t[2] / tl * 1.5];
+      return opp.some((g) => g.box !== f.box && g.box.bloc != null && g.box.bloc === f.box.bloc && g.n[0] * f.n[0] + g.n[1] * f.n[1] + g.n[2] * f.n[2] < -0.999 && inFace(g, qi));
+    };
+    const edges = () => {
+      const wood = opts.style === 'catalogue' ? vis.filter((P) => P.f && P.f.box && (P.f.col === 'bois' || !P.f.col) && !P.f.xray && !P.f.pin).map((P) => P.f) : [];
+      const allWood = opts.style === 'catalogue' ? faces.filter((g) => g.box && (g.col === 'bois' || !g.col) && !g.xray) : [];
+      vis.forEach((P) => {
+        const f = P.f, n = P.length, col = P.ec || ec;
+        const mergeable = f && wood.indexOf(f) >= 0;
+        const cen = mergeable ? [0, 1, 2].map((k) => f.v.reduce((s, q) => s + q[k], 0) / f.v.length) : null;
+        // face intérieure (about d'une pièce plaqué contre une autre pièce de bois) : aucune arête
+        if (mergeable && allWood.some((g) => g.box !== f.box && g.box.bloc != null && g.box.bloc === f.box.bloc && g.n[0] * f.n[0] + g.n[1] * f.n[1] + g.n[2] * f.n[2] < -0.999 && inFace(g, cen))) return;
+        for (let i = 0; i < n; i++) {
+          const A = P[i], B = P[(i + 1) % n];
+          if (!mergeable) { line(A, B, col); continue; }
+          const a3 = f.v[i], b3 = f.v[(i + 1) % n];
+          for (let s = 0; s < SUB; s++) {
+            const t0 = s / SUB, t1 = (s + 1) / SUB;
+            if (merged(f, sub3(a3, b3, t0), sub3(a3, b3, t1), cen, wood, allWood)) continue;
+            const pa = { x: A.x + (B.x - A.x) * t0, y: A.y + (B.y - A.y) * t0, d: A.d + (B.d - A.d) * t0 }, pb = { x: A.x + (B.x - A.x) * t1, y: A.y + (B.y - A.y) * t1, d: A.d + (B.d - A.d) * t1 };
+            line(pa, pb, col);
+          }
+        }
+      });
+    };
     drawFaces(faces.filter((f) => !f.xray));
     edges();
     const xr = faces.filter((f) => f.xray);

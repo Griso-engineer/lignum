@@ -104,9 +104,6 @@
         if (b) down(dessus(b, -0.75));
       } else if (s.id === 'H3') { const m = by(/membrure haute/i); if (m) down(dessus(m, 0)); }
       else if (s.id === 'H4') {
-        const b = by(/gauche/i);
-        if (b) { const t = pt(b, 1, 0, 1), u = pt(b, 1, 0, -1); arrows.push({ from: add(t, UP, gap), to: add(t, UP, L + gap) }, { from: add(u, UP, -gap), to: add(u, UP, -(L + gap)) }); }
-      } else if (s.id === 'H5') {
         const zb = Math.min(...sc.boxes.map((x) => x.z0)); arrows.push({ from: [0, 0, zb - gap], to: [0, 0, zb - gap - L] });
       }
     } else if (g === 'I') {
@@ -121,6 +118,29 @@
     return { arrows, appuis };
   }
 
+  /** Pièces de bois jointives, de même direction et de même épaisseur (poutre entaillée, réservation) : repère commun,
+   *  pour que lamelles et fil se poursuivent d'une pièce à l'autre (r3d efface aussi les arêtes communes). */
+  function poutresUniques(list) {
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const wood = list.filter((b) => (b.col === 'bois' || !b.col) && !b.xray);
+    const same = (a, b) => dot(a.u, b.u) > 0.999 && dot(a.w, b.w) > 0.999 && Math.abs(a.hv - b.hv) < 0.5 && Math.abs(dot(a.c, a.v) - dot(b.c, a.v)) < 0.5;
+    const touch = (a, b) => [[a.u, a.hu, b.hu, b.hw], [a.w, a.hw, b.hw, b.hu]].every(([ax, ha, hb, hbo]) => {
+      const db = Math.abs(dot(b.u, ax)) > 0.5 ? hb : hbo;
+      return Math.abs(dot(a.c, ax) - dot(b.c, ax)) <= ha + db + 1;
+    });
+    const grp = wood.map((b, i) => i);
+    const root = (i) => (grp[i] === i ? i : (grp[i] = root(grp[i])));
+    wood.forEach((a, i) => wood.forEach((b, j) => { if (j > i && same(a, b) && touch(a, b)) grp[root(j)] = root(i); }));
+    const refs = {};
+    wood.forEach((b, i) => { const r = root(i), cur = refs[r]; if (!cur || b.hu * b.hw > cur.hu * cur.hw) refs[r] = b; });
+    wood.forEach((b, i) => {
+      const r = refs[root(i)];
+      if (r === b) return;
+      b.bloc = r.bloc = r.nom || 'bloc' + root(i);
+      b.ref = r.c; b.refHw = r.hw;   // même orientation : dessus de la pièce de référence
+    });
+  }
+
   /** Vignette PNG (fond transparent) d'une solution, avec ses paramètres par défaut. */
   function vignette(s, opts = {}) {
     const P = MD.defaults(s), g = s.build(P), src = g.scene3d;
@@ -130,6 +150,7 @@
       prisms: []
     };
     sc.prisms = organes(s, P, { prisms: src.prisms || [] });
+    if (s.groupe === 'H') poutresUniques(sc.oboxes);   // renforts : une seule poutre décrite en plusieurs pièces
     const { arrows, appuis } = sollicitations(s, P, sc);
     sc.boxes.push(...appuis);
     const extra = []; arrows.forEach((a) => extra.push(a.from, a.to));

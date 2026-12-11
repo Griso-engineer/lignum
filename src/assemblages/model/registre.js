@@ -624,32 +624,7 @@
       return { verifs: [wH, wR].filter(Boolean), organes: [] };
     },
     limites: 'Règles géométriques du Manuel vol. 2 tab. XII-3 à respecter (l_v, l_A, h_ro, h_ru, h_d ≤ 0,15h sans renfort, rayon des angles ≥ 15 mm). Tiges collées : k₁ du tab. XVI-24 à saisir (0,84 par défaut).' });
-  add({ id: 'H4', groupe: 'H', titre: 'Traction transversale d\'apex', organe: 'bois', materiaux: ['renfort'], efforts: [{ k: 'M', label: 'M_ap,d à l\'apex', unite: 'kN·m' }],
-    params: [grade('grade', 'Bois', 'GL28h'), num('b', 'Largeur b', 'mm', 215), num('hap', 'Hauteur à l\'apex h_ap', 'mm', 1600), num('kp', 'k_p (6.56)', '', 0.05), num('Vap', 'Volume de la zone d\'apex V', 'm³', 0.6, 'Pièces', 'k_vol = (0,01/V)^0,2'),
-      sel('kdis', 'k_dis', [['1.4', '1,4 — double décroissance, courbe'], ['1.7', '1,7 — inertie variable']], '1.7'),
-      sel('renfort', 'Renfort', [['aucun', 'Aucun'], ['tiges', 'Tiges filetées collées']], 'tiges', 'Organes'), num('d', 'Diamètre', 'mm', 12, 'Organes'), num('As', 'A_s', 'mm²', 84, 'Organes'),
-      num('fu', 'f_u', 'MPa', 600, 'Organes'), num('lad', 'Longueur collée', 'mm', 400, 'Organes'), num('k1', 'k₁ (tab. XVI-24)', '', 0.52, 'Organes'), num('a1', 'Entraxe a₁', 'mm', 400, 'Organes'), num('n', 'Tiges par rangée', '', 1, 'Organes')],
-    build: (P) => M.scene({ members: [M.member({ nom: 'Poutre gauche', x0: -1600, y0: -300, ang: 9, L: 1620, h: +P.hap, b: +P.b }), M.member({ nom: 'Poutre droite', x0: 1600, y0: -300, ang: 171, L: 1620, h: +P.hap, b: +P.b })] }),
-    run: (P, combos, ctx) => {
-      const m = C.material(P.grade), gM = window.LIGNUM_DATA.GAMMA_M[m.type]; let wA = null, wR = null;
-      (combos || []).forEach((cb) => {
-        const k = kmodOf(cb, ctx);
-        const a = C.apexTension({ M: (+cb.M || 0) * KNM, b: +P.b, hap: +P.hap, kp: +P.kp, V: +P.Vap, kdis: +P.kdis, ft90k: m.ft90k, kmod: k, gammaM: gM });
-        a.valeurs.combo = C.val(cb.nom, '');
-        if (!wA || a.taux > wA.taux) wA = a;
-        if (P.renfort === 'tiges') {
-          const g = C.gluedRod({ d: +P.d, lad: +P.lad, fk1k: 5.5, kappa1: 1, k1: +P.k1, fub: +P.fu, As: +P.As, kmod: k, gammaM: 1.3 });
-          const F = a.sollicitation.v * +P.b * +P.a1 / (2 * +P.n);
-          const v = C.V({ id: 'renfort.apex', titre: 'Renfort de l\'apex — effort par tige (zone centrale)', clause: 'Manuel du bois lamellé vol. 3, ex. 16', formule: 'F_t,90,d = σ_t,90,d·b·a₁/(2·n) ≤ R_ax,d',
-            valeurs: { combo: C.val(cb.nom, ''), sigma: C.val(a.sollicitation.v, 'MPa'), a1: C.val(+P.a1, 'mm') }, resultat: C.val(g.resultat.v, 'N'), sollicitation: C.val(F, 'N'), niveau: 'synthese', sous: [g] });
-          if (!wR || v.taux > wR.taux) wR = v;
-        }
-      });
-      if (wA && wR) wA.statut = 'info', wA.titre = 'Sans renfort — ' + wA.titre;
-      return { verifs: [wA, wR].filter(Boolean), organes: [] };
-    },
-    limites: 'k_p et V issus de la géométrie de la poutre (module Typologies) ; quarts extérieurs de la zone d\'apex : effort ×2/3 sur un entraxe a₁,e (Manuel ex. 16).' });
-  add({ id: 'H5', groupe: 'H', titre: 'Charge suspendue', organe: 'boulon', materiaux: ['bois-métal'], efforts: [{ k: 'F', label: 'F (charge suspendue)', unite: 'kN' }],
+  add({ id: 'H4', groupe: 'H', titre: 'Charge suspendue', organe: 'boulon', materiaux: ['bois-métal'], efforts: [{ k: 'F', label: 'F (charge suspendue)', unite: 'kN' }],
     params: [grade('grade', 'Bois de la poutre', 'GL24h'), num('b', 'Largeur b', 'mm', 140), num('h', 'Hauteur h', 'mm', 400)].concat(plateParams({ tp: 8 }), fastParams({ d: 12, n1: 2, n2: 2, p1: 60, p2: 50 }), [num('ypos', 'Position du groupe (depuis la sous-face)', 'mm', 120, 'Organes')]),
     build: (P) => { const pts = M.gridRot({ n1: +P.n1, n2: +P.n2, p1: +P.p1, p2: +P.p2, cx: 0, cy: -+P.h / 2 + +P.ypos }); return M.scene({ members: [M.member({ nom: 'Poutre', x0: -600, y0: 0, ang: 0, L: 1200, h: +P.h, b: +P.b })],
       plates: [1, -1].map((s) => M.plate({ x0: -80, x1: 80, y0: -+P.h / 2 - 200, y1: -+P.h / 2 + +P.ypos + 60, t: +P.tp, yc: s * (+P.b / 2 + +P.tp / 2) })), pins: M.pins(pts, +P.d, -+P.b / 2 - +P.tp - 6, +P.b / 2 + +P.tp + 6), pts, d: +P.d }); },
@@ -715,11 +690,16 @@
   const MIGRATION_V2 = { B5: null, C1: 'E1', C2: 'E2', C3: 'E3', C4: 'E4', C5: 'E5', C6: 'E6', D1: 'F1', D2: 'F2', D3: 'F3',
     E1: 'G1', E2: 'G2', E3: 'G3', E4: 'G4', F1: null, F2: null, F3: null, G1: 'H1', G2: 'H2', G3: 'H3', G4: 'H4', G5: 'H5',
     H1: 'I1', H2: null, H3: null, H4: null, H5: null, I1: 'J1' };
-  /** Met à jour l'état d'un calcul enregistré (v1 → v2). Renvoie false si la solution a été retirée. */
+  /** Version 2 → 3 (11 décembre 2026) : traction transversale d'apex retirée, charge suspendue H5 → H4. */
+  const MIGRATION_V3 = { H4: null, H5: 'H4' };
+  const REG_V = 3;
+  /** Met à jour l'état d'un calcul enregistré (v1 → v2 → v3). Renvoie false si la solution a été retirée. */
   function migrate(state) {
-    if (!state || state.v >= 2) return true;
-    if (Object.prototype.hasOwnProperty.call(MIGRATION_V2, state.sol)) state.sol = MIGRATION_V2[state.sol];
-    state.v = 2;
+    if (!state || state.v >= REG_V) return true;
+    const has = (m) => Object.prototype.hasOwnProperty.call(m, state.sol);
+    if (!(state.v >= 2) && has(MIGRATION_V2)) state.sol = MIGRATION_V2[state.sol];
+    if (state.sol && has(MIGRATION_V3)) state.sol = MIGRATION_V3[state.sol];
+    state.v = REG_V;
     return !!state.sol;
   }
   const defaults = (s) => { const P = {}; s.params.forEach((p) => { P[p.k] = p.def; }); return P; };
@@ -736,12 +716,12 @@
       E1: { F1: 10, F2: 0.5 }, E2: { F1: 15, F2: 1 }, E3: { V: 8 }, E4: { V: 22 }, E5: { V: 4.5 }, E6: { V: 3 },
       F1: { N: -20, V: 12 }, F2: { N: -6, V: 3 }, F3: { F1: 8, F2: 3 },
       G1: { F: 15 }, G2: { F: 15 }, G3: { F: 400 }, G4: { F: 65 },
-      H1: { R: 200 }, H2: { V: 15 }, H3: { V: 20, M: 12 }, H4: { M: 600 }, H5: { F: 12 },
+      H1: { R: 200 }, H2: { V: 15 }, H3: { V: 20, M: 12 }, H4: { F: 12 },
       I1: { V: 8 }, J1: { N: 20, V: 10, M: 1 }
     };
     Object.assign(one, EX[s.id] || {});
     return [Object.assign({ nom: 'ELU 1', duree: 'MT' }, one)];
   };
 
-  Object.assign(M, { SOLUTIONS, GROUPES, solutionById: (id) => SOLUTIONS.find((s) => s.id === id), defaults, defaultCombos, STEEL, kmodOf, MIGRATION_V2, migrate });
+  Object.assign(M, { SOLUTIONS, GROUPES, solutionById: (id) => SOLUTIONS.find((s) => s.id === id), defaults, defaultCombos, STEEL, kmodOf, MIGRATION_V2, MIGRATION_V3, REG_V, migrate });
 })();

@@ -333,10 +333,13 @@
     const h = find(g3, /bois\.reservation/);
     check('H3 ↔ ex. 15 : F_t,90,d = 6,27 kN', h.sollicitation.v, 6270); check('H3 ↔ ex. 15 : F_t,90,Rd = 4,38 kN', h.resultat.v, 4380); check('H3 ↔ ex. 15 : taux 1,43', h.taux, 1.43);
     check('H3 ↔ ex. 15 : renfort par tige collée, taux 0,56', find(g3, /renfort\.reservation/).taux, 0.56);
-    // Ex. 16 → H4
-    const g4 = run('H4', { grade: 'GL28h', b: 215, hap: 1600, kp: 0.05, Vap: 0.01 / Math.pow(0.357, 5), kdis: '1.7', renfort: 'tiges', d: 12, As: 84, fu: 600, lad: 400, k1: 0.52, a1: 400, n: 1 }, [{ nom: 'ELU', duree: 'CT', M: 936.07 }]);
-    check('H4 ↔ ex. 16 : σ_t,90,d = 0,51 MPa', find(g4, /bois\.apex/).sollicitation.v, 0.51); check('H4 ↔ ex. 16 : taux 2,33', find(g4, /bois\.apex/).taux, 2.33);
-    check('H4 ↔ ex. 16 : effort par tige 21,94 kN', find(g4, /renfort\.apex/).sollicitation.v, 21939); check('H4 ↔ ex. 16 : taux renfort 0,91', find(g4, /renfort\.apex/).taux, 0.91);
+    // Ex. 16 (traction transversale d'apex) : solution retirée du catalogue (registre v3), l'exemple reste vérifié au niveau du noyau
+    { const m = C.material('GL28h'), gM = window.LIGNUM_DATA.GAMMA_M[m.type];
+      const a = C.apexTension({ M: 936.07e6, b: 215, hap: 1600, kp: 0.05, V: 0.01 / Math.pow(0.357, 5), kdis: 1.7, ft90k: m.ft90k, kmod: 0.9, gammaM: gM });
+      const g = C.gluedRod({ d: 12, lad: 400, fk1k: 5.5, kappa1: 1, k1: 0.52, fub: 600, As: 84, kmod: 0.9, gammaM: 1.3 });
+      const F = a.sollicitation.v * 215 * 400 / 2;
+      check('Apex ↔ ex. 16 : σ_t,90,d = 0,51 MPa', a.sollicitation.v, 0.51); check('Apex ↔ ex. 16 : taux 2,33', a.taux, 2.33);
+      check('Apex ↔ ex. 16 : effort par tige 21,94 kN', F, 21939); check('Apex ↔ ex. 16 : taux renfort 0,91', F / g.resultat.v, 0.91); }
     // Ex. 22 (faîtage par vis inclinées) : solution retirée du catalogue, l'exemple reste vérifié au niveau du noyau (section 7)
     // Ex. 21 → G3 (diagonale, plats épais comme le Manuel) : Lignum avec le facteur 4 de (8.10)
     const e3 = run('G3', { grade: 'GL28h', b: 355, h: 300, d: 12, fu: 490, organe: 'broche', n1: 5, n2: 3, p1: 100, p2: 60, alpha: 45, tp: 8, nPlats: 4, t1: 45, plaque: 'epaisse' }, [{ nom: 'ELU', duree: 'CT', F: 566.4 }]);
@@ -382,6 +385,10 @@
     check('Migration v1 → v2 : C5 (tenon-mortaise) → E5', MD.migrate(st1) && st1.sol === 'E5' ? 1 : 0, 1, 0, true);
     check('Migration v1 → v2 : F2 (pied d\'arc) retiré', !MD.migrate(st2) && st2.sol === null ? 1 : 0, 1, 0, true);
     check('Migration v1 → v2 : A2 inchangé', MD.migrate(st3) && st3.sol === 'A2' ? 1 : 0, 1, 0, true);
+    const s4 = { v: 2, sol: 'H4' }, s5 = { v: 2, sol: 'H5' }, s6 = { sol: 'G5' };
+    check('Migration v2 → v3 : H4 (apex) retiré, H5 (charge suspendue) → H4', !MD.migrate(s4) && MD.migrate(s5) && s5.sol === 'H4' && s5.v === 3 ? 1 : 0, 1, 0, true);
+    check('Migration v1 → v3 : G5 (charge suspendue) → H4', MD.migrate(s6) && s6.sol === 'H4' ? 1 : 0, 1, 0, true);
+    check('Registre v3 : groupe H = H1–H4, charge suspendue en H4', MD.SOLUTIONS.filter((s) => s.groupe === 'H').map((s) => s.id).join() === 'H1,H2,H3,H4' && /suspendue/.test(MD.solutionById('H4').titre) ? 1 : 0, 1, 0, true);
     check('Registre v2 : B5, F, H2–H5 retirés ; groupes C et D (poteau traversant) présents', ['B5', 'F4', 'I2'].every((id) => !MD.solutionById(id)) && ['C1', 'C4', 'D1', 'D4'].every((id) => MD.solutionById(id)) ? 1 : 0, 1, 0, true);
     // Vis croisées : chaque paire se croise au nu de la porteuse et pénètre dedans
     const e3 = MD.solutionById('E3'), ge3 = e3.build(MD.defaults(e3)).plan;

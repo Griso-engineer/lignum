@@ -30,7 +30,7 @@
   function migrateAll() {
     const db = A().db(); let changed = false;
     db.projects.forEach((p) => p.items.forEach((it) => {
-      if (it.module !== 'assemblages' || !it.state || it.state.v >= 2) return;
+      if (it.module !== 'assemblages' || !it.state || it.state.v >= MD.REG_V || it.state.retire) return;
       const old = it.state.sol;
       if (!MD.migrate(it.state)) { it.state.retire = old; it.summary = Object.assign({}, it.summary, { sol: 'Solution ' + old + ' retirée du catalogue', max: null }); }
       else if (it.summary && it.summary.sol) it.summary.sol = it.summary.sol.replace(old, it.state.sol);
@@ -263,7 +263,7 @@
       db.projects.push(p); db.current = { projectId: p.id, itemId: null };
     }
     const sm = RP.summary(res);
-    const state = { v: 2, sol: cur.sol, repere: cur.repere, sc: cur.sc, params: cur.params, combos: cur.combos };
+    const state = { v: MD.REG_V, sol: cur.sol, repere: cur.repere, sc: cur.sc, params: cur.params, combos: cur.combos };
     let it = !asCopy && cur.itemId && p.items.find((x) => x.id === cur.itemId);
     if (!it) { it = { id: app.uid(), created: Date.now(), module: 'assemblages' }; p.items.push(it); if (asCopy) state.repere = cur.repere + ' (copie)'; }
     Object.assign(it, { module: 'assemblages', name: state.repere, state: JSON.parse(JSON.stringify(state)), updated: Date.now(),

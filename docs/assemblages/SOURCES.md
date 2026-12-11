@@ -46,11 +46,12 @@ Fonctions : `window.LignumAsm.core` (`src/assemblages/core/*.js`). Tests : `test
 
 ## Solutions du registre (`src/assemblages/model/registre.js`)
 
-Chaque solution (groupes A à J, registre v2) est calculée avec ses valeurs par défaut (section 10), produit sa note Synthèse et
+Chaque solution (groupes A à J, registre v3) est calculée avec ses valeurs par défaut (section 10), produit sa note Synthèse et
 Détaillée, sa vue 3D, sa face cotée et sa coupe sans valeur non numérique (section 12). Rejouées sur un cas de
-référence publié (section 11) : H1 ↔ Manuel ex. 19, H2 ↔ ex. 20, H3 ↔ ex. 15, H4 ↔ ex. 16,
-G3 ↔ ex. 21, G1 / E5 / E6 ↔ guide CODIFAB assemblages traditionnels. L'ex. 22 (faîtage par vis inclinées) reste
-vérifié au niveau du noyau (section 7), la solution correspondante ayant été retirée du catalogue.
+référence publié (section 11) : H1 ↔ Manuel ex. 19, H2 ↔ ex. 20, H3 ↔ ex. 15,
+G3 ↔ ex. 21, G1 / E5 / E6 ↔ guide CODIFAB assemblages traditionnels. L'ex. 22 (faîtage par vis inclinées, section 7)
+et l'ex. 16 (traction transversale d'apex, section 11) restent vérifiés au niveau du noyau, les solutions
+correspondantes ayant été retirées du catalogue.
 
 Taux affiché d'un assemblage : maximum des vérifications de résistance ; les dispositions constructives
 (espacements, pinces) sont des contrôles de conformité qui ne pilotent le taux que lorsqu'elles ne sont pas
@@ -70,3 +71,10 @@ respectées (section 12).
 - Étrier, connecteur caché et vis croisées (E1 à E3) : porteuse dessinée comme une poutre (section
   b_s × h_s, dessus arasé). Vis croisées dans le plan de la solive, croisement au nu de la porteuse ;
   organes noyés dans le bois rendus en transparence.
+
+### Registre v3 (11 décembre 2026)
+
+- Retirée : traction transversale d'apex (ancien H4). La charge suspendue devient H4 (ancien H5).
+  Migration v2 → v3 dans `model.migrate` ; l'ex. 16 du Manuel reste vérifié sur les fonctions du noyau.
+- Vignettes du catalogue (`view/vignette.js`, style « catalogue » de r3d) : une poutre décrite par
+  plusieurs pièces (entaille, réservation) est dessinée d'un seul tenant, sans arêtes de joint.
